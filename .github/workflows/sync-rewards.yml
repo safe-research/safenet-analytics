@@ -37,6 +37,7 @@ jobs:
       GNOSIS_RPC_URL: ${{ secrets.GNOSIS_RPC_URL }}
       ETHEREUM_RPC_URL: ${{ secrets.ETHEREUM_RPC_URL }}
       GH_TOKEN: ${{ github.token }}
+      IPFS_CACHE_DIR: .cache/ipfs
     steps:
       - uses: actions/checkout@v5
         with:
@@ -46,6 +47,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Rewards DB CARs by CID (immutable, and verified again on read): only new CIDs are downloaded.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/ipfs
+          key: ipfs-cars-${{ github.run_id }}
+          restore-keys: ipfs-cars-
 
       - name: Sync published rewards (Beta from safenet-data git, Aegis from ENS → IPFS)
         run: |

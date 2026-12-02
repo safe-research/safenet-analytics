@@ -13,6 +13,8 @@
 // directories by address prefix).
 
 import { createHash } from "node:crypto";
+import { mkdir, readFile as readFileFs, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
 export const REWARDS_ENS_NAME = "rewards.safenet-gov.eth";
@@ -301,19 +303,58 @@ export function rewardsDbFromCar(car: Uint8Array, cid: string): RewardsDb {
 // gateway is untrusted: a CAR that fails verification is treated like a failed request.
 export const gateways = (list = process.env.IPFS_GATEWAY_URL || DEFAULT_IPFS_GATEWAYS) => list.split(",").map((g) => g.trim()).filter(Boolean);
 
-export async function fetchRewardsDb(cid: string, gatewayList?: string): Promise<RewardsDb> {
+// A rewards DB CAR is about 1 MB and normally arrives in a second; a gateway that stalls mid-body
+// would otherwise hold the request until the socket dies (once 23 minutes in CI).
+export const FETCH_TIMEOUT_MS = 120_000;
+const ATTEMPTS = 5;
+const backoff = (attempt: number) => Math.min(2000 * 2 ** attempt, 30_000);
+
+// CIDs are immutable, so verified CARs can be kept by CID (IPFS_CACHE_DIR, cached across CI runs).
+// A cached CAR is verified like a downloaded one: the cache can save requests but not alter data.
+// cacheDir defaults to IPFS_CACHE_DIR; null (or "") disables the cache.
+export async function fetchRewardsDb(
+  cid: string,
+  gatewayList?: string,
+  {
+    cacheDir = process.env.IPFS_CACHE_DIR,
+    timeoutMs = FETCH_TIMEOUT_MS,
+    attempts = ATTEMPTS,
+    wait = backoff,
+  }: { cacheDir?: string | null; timeoutMs?: number; attempts?: number; wait?: (attempt: number) => number } = {},
+): Promise<RewardsDb> {
+  const cached = cacheDir ? join(cacheDir, `${cid}.car`) : undefined;
+  if (cached) {
+    const car = await readFileFs(cached).catch(() => undefined);
+    if (car) {
+      try {
+        return rewardsDbFromCar(new Uint8Array(car), cid);
+      } catch (e) {
+        console.warn(`cached ${cached} is invalid (${(e as Error).message}); fetching it again`);
+        await rm(cached, { force: true });
+      }
+    }
+  }
   const errors: string[] = [];
   for (const gateway of gateways(gatewayList)) {
     const url = `${gateway.replace(/\/+$/, "")}/ipfs/${cid}?format=car`;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       try {
-        const res = await fetch(url, { headers: { accept: "application/vnd.ipld.car" } });
+        const res = await fetch(url, { headers: { accept: "application/vnd.ipld.car" }, signal: AbortSignal.timeout(timeoutMs) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return rewardsDbFromCar(new Uint8Array(await res.arrayBuffer()), cid);
+        const car = new Uint8Array(await res.arrayBuffer());
+        const db = rewardsDbFromCar(car, cid);
+        // The cache is an optimisation: failing to write it must not discard a verified download.
+        if (cached) {
+          await mkdir(dirname(cached), { recursive: true })
+            .then(() => writeFile(cached, car))
+            .catch((err) => console.warn(`could not cache ${cached} (${(err as Error).message})`));
+        }
+        return db;
       } catch (e) {
-        errors.push(`${gateway} (${attempt + 1}): ${(e as Error).message}`);
-        if (/HTTP 4\d\d/.test((e as Error).message) && !/HTTP 429/.test((e as Error).message)) break;
-        await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
+        const message = (e as Error).name === "TimeoutError" ? `timeout after ${timeoutMs / 1000}s` : (e as Error).message;
+        errors.push(`${gateway} (${attempt + 1}): ${message}`);
+        if (/HTTP 4\d\d/.test(message) && !/HTTP 429/.test(message)) break;
+        if (attempt + 1 < attempts) await new Promise((r) => setTimeout(r, wait(attempt)));
       }
     }
   }

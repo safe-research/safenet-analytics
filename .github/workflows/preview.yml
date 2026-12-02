@@ -46,6 +46,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ inputs.pr || github.event.pull_request.number }}
       CI: "true"
+      IPFS_CACHE_DIR: .cache/ipfs
     steps:
       - name: Resolve the pull request head
         id: pr
@@ -79,6 +80,13 @@ jobs:
           npm run typecheck
           npm test
           npm run validate
+      # Rewards DB CARs by CID (immutable, and verified again on read): only new CIDs are downloaded.
+      - uses: actions/cache@v4
+        if: steps.pr.outputs.skip != 'true'
+        with:
+          path: .cache/ipfs
+          key: ipfs-cars-${{ github.run_id }}
+          restore-keys: ipfs-cars-
       - name: Require API key
         if: steps.pr.outputs.skip != 'true' && env.DUNE_API_KEY == ''
         run: |
