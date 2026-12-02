@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
 import { DEFAULT_ROOT } from "../src/config.ts";
@@ -10,6 +13,7 @@ import {
   cidString,
   DAG_PB,
   decodeContenthash,
+  fetchRewardsDb,
   fromBase32,
   namehash,
   parseCid,
@@ -129,6 +133,79 @@ test("a CAR that does not match its CID is rejected", () => {
   // A gateway that leaves out a block cannot pass either.
   const truncated = fixture.car.subarray(0, fixture.car.length - 40);
   assert.throws(() => rewardsDbFromCar(truncated, fixture.cid));
+});
+
+// A local gateway: "stall" sends headers and part of the body, then hangs; "ok" serves the fixture.
+async function gateway(mode: "stall" | "ok") {
+  let requests = 0;
+  const server = createServer((_req, res) => {
+    requests++;
+    res.writeHead(200, { "content-type": "application/vnd.ipld.car" });
+    if (mode === "ok") res.end(fixture.car);
+    else res.write(fixture.car.subarray(0, 10));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as { port: number };
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests: () => requests,
+    close: () => (server.closeAllConnections(), new Promise((r) => server.close(r))),
+  };
+}
+const fast = { timeoutMs: 200, attempts: 2, wait: () => 0 };
+
+test("a gateway that stalls mid-body times out and the next gateway is tried", async () => {
+  const stall = await gateway("stall");
+  const ok = await gateway("ok");
+  try {
+    const db = await fetchRewardsDb(fixture.cid, `${stall.url},${ok.url}`, { ...fast, cacheDir: null });
+    assert.equal(db.index.merkleRoot, ROOT);
+    assert.equal(stall.requests(), 2);
+    await assert.rejects(fetchRewardsDb(fixture.cid, stall.url, { ...fast, cacheDir: null }), /timeout after 0.2s/);
+  } finally {
+    await stall.close();
+    await ok.close();
+  }
+});
+
+test("verified CARs are cached by CID, and a cached CAR that fails verification is fetched again", async () => {
+  const cacheDir = await mkdtemp(join(tmpdir(), "ipfs-cache-"));
+  const ok = await gateway("ok");
+  try {
+    await fetchRewardsDb(fixture.cid, ok.url, { ...fast, cacheDir });
+    assert.deepEqual(new Uint8Array(await readFile(join(cacheDir, `${fixture.cid}.car`))), fixture.car);
+    await fetchRewardsDb(fixture.cid, ok.url, { ...fast, cacheDir });
+    assert.equal(ok.requests(), 1);
+    const tampered = Uint8Array.from(fixture.car);
+    tampered[tampered.length - 3] ^= 1;
+    await writeFile(join(cacheDir, `${fixture.cid}.car`), tampered);
+    const db = await fetchRewardsDb(fixture.cid, ok.url, { ...fast, cacheDir });
+    assert.equal(db.index.merkleRoot, ROOT);
+    assert.equal(ok.requests(), 2);
+    assert.deepEqual(new Uint8Array(await readFile(join(cacheDir, `${fixture.cid}.car`))), fixture.car);
+  } finally {
+    await ok.close();
+  }
+});
+
+test("cacheDir: null ignores IPFS_CACHE_DIR, and a cache that cannot be written does not fail the fetch", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "ipfs-cache-"));
+  const notADir = join(dir, "file");
+  await writeFile(notADir, "");
+  const ok = await gateway("ok");
+  const previous = process.env.IPFS_CACHE_DIR;
+  process.env.IPFS_CACHE_DIR = dir;
+  try {
+    await fetchRewardsDb(fixture.cid, ok.url, { ...fast, cacheDir: null });
+    await assert.rejects(readFile(join(dir, `${fixture.cid}.car`)), { code: "ENOENT" });
+    const db = await fetchRewardsDb(fixture.cid, ok.url, { ...fast, cacheDir: notADir });
+    assert.equal(db.index.merkleRoot, ROOT);
+    assert.equal(ok.requests(), 2);
+  } finally {
+    if (previous === undefined) delete process.env.IPFS_CACHE_DIR;
+    else process.env.IPFS_CACHE_DIR = previous;
+    await ok.close();
+  }
 });
 
 // ---------------------------------------------------------------------------------------------

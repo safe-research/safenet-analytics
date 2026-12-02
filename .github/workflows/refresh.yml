@@ -35,6 +35,7 @@ jobs:
       DUNE_API_KEY: ${{ secrets.DUNE_API_KEY }}
       GNOSIS_RPC_URL: ${{ secrets.GNOSIS_RPC_URL }}
       ETHEREUM_RPC_URL: ${{ secrets.ETHEREUM_RPC_URL }}
+      IPFS_CACHE_DIR: .cache/ipfs
       CI: "true"
     steps:
       - uses: actions/checkout@v5
@@ -45,6 +46,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Rewards DB CARs by CID (immutable, and verified again on read): only new CIDs are downloaded.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/ipfs
+          key: ipfs-cars-${{ github.run_id }}
+          restore-keys: ipfs-cars-
       - name: Refresh queries
         env:
           QUERY: ${{ inputs.query }}

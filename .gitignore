@@ -3,3 +3,4 @@ dune/.remote/
 verification/*.local.json
 dune/.preview/
 preview-out/
+.cache/
