@@ -372,9 +372,9 @@
       "remote": "05a4d525f620732c"
     },
     "validator_rewards_by_staker": {
-      "desired": "bfe516ca0cd0b2d4",
+      "desired": "aa83e44ab21bc897",
       "id": 9022250,
-      "remote": "bfe516ca0cd0b2d4"
+      "remote": "aa83e44ab21bc897"
     },
     "validator_rewards_periods": {
       "desired": "11ee47e576e07b29",
@@ -788,10 +788,10 @@
       "remote": "df9eec4b219198b5"
     },
     "validator_rewards_by_staker/table": {
-      "desired": "921fce664a1f48cf",
+      "desired": "d008dc947cc82b7a",
       "id": 13067285,
       "query_id": 9022250,
-      "remote": "921fce664a1f48cf"
+      "remote": "d008dc947cc82b7a"
     },
     "validator_rewards_periods/bars": {
       "desired": "8a37ac4093052b07",
