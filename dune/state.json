@@ -167,9 +167,9 @@
       "remote": "8f20ed9f51363b6f"
     },
     "safenet_reward_breakdown": {
-      "desired": "71b53fbbf697a5ab",
+      "desired": "83f43285547422c3",
       "id": 9081434,
-      "remote": "71b53fbbf697a5ab"
+      "remote": "83f43285547422c3"
     },
     "safenet_reward_events": {
       "desired": "971d5578f341d163",
@@ -187,9 +187,9 @@
       "remote": "aeba70f539ecdc92"
     },
     "safenet_sentinel_rewards": {
-      "desired": "7d7f0b652c94e93e",
+      "desired": "4b30492121f788ec",
       "id": 9013457,
-      "remote": "7d7f0b652c94e93e"
+      "remote": "4b30492121f788ec"
     },
     "safenet_sentinel_terms": {
       "desired": "13e34dd9f7a7f1b2",
@@ -207,9 +207,9 @@
       "remote": "456116f5e6838a4d"
     },
     "safenet_validator_rewards": {
-      "desired": "9801e3d51a74d981",
+      "desired": "a5f76d2f1929dc93",
       "id": 9022239,
-      "remote": "9801e3d51a74d981"
+      "remote": "a5f76d2f1929dc93"
     },
     "sentinel_apr": {
       "desired": "e1d7054d8a099559",
