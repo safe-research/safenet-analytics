@@ -346,7 +346,7 @@ jobs:
               echo "<details><summary>Sentinels: reconciliation with on-chain events, balances and SAFE rewards</summary>"
               echo
               echo '```json'
-              if [ -f "$T/verification-sentinels.json" ]; then jq '{finalized_block, requests, open_response_windows, coverage, safe_rewards, arbitration: (.arbitration | del(.cases)), issues, dune}' "$T/verification-sentinels.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
+              if [ -f "$T/verification-sentinels.json" ]; then jq '{finalized_block, requests, open_response_windows, coverage, safe_rewards, arbitration: (.arbitration | del(.cases)), issues, warnings, dune}' "$T/verification-sentinels.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
               echo '```'
               echo "</details>"
               echo
@@ -387,7 +387,7 @@ jobs:
               echo "<details><summary>Validators: membership vs contract state, signing recount, stake and rewards</summary>"
               echo
               echo '```json'
-              if [ -f "$T/verification-validators.json" ]; then jq '{block, active_epoch, attestation_set, epochs, ceremonies, participation_aegis, membership_checks: [.membership_checks[] | {check, ok}], reward_checks, issues, dune}' "$T/verification-validators.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
+              if [ -f "$T/verification-validators.json" ]; then jq '{block, active_epoch, attestation_set, epochs, ceremonies, participation_aegis, membership_checks: [.membership_checks[] | {check, ok}], reward_checks, issues, warnings, dune}' "$T/verification-validators.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
               echo '```'
               echo "</details>"
               echo
@@ -403,7 +403,7 @@ jobs:
               echo "<details><summary>Realized APR: published rewards (ENS/IPFS), stake replay, participation, payouts re-derived</summary>"
               echo
               echo '```json'
-              if [ -f "$T/verification-rewards-apr.json" ]; then jq '{ethereum_block, gnosis_block, ens, periods, by_validator, checks: [.checks[] | {check, ok}], issues, dune}' "$T/verification-rewards-apr.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
+              if [ -f "$T/verification-rewards-apr.json" ]; then jq '{ethereum_block, gnosis_block, ens, periods, by_validator, checks: [.checks[] | {check, ok} + (if .warning then {warning} else {} end)], issues, warnings, dune}' "$T/verification-rewards-apr.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
               echo '```'
               echo "</details>"
               echo

@@ -53,6 +53,13 @@ claims as (
 
 roots_on_chain as (
     select distinct new_root from {{query:safenet_reward_events}} where event = 'root_updated'
+),
+
+-- The Ethereum block the claims are counted through, for the verification.
+head as (
+    select max(number) as through_block
+    from ethereum.blocks
+    where time > now() - interval '2' day
 )
 
 select
@@ -66,8 +73,10 @@ select
     if(o.new_root is null, null,
         (cast(coalesce(a.cumulative_amount, cast(0 as uint256)) as double) - cast(coalesce(c.claimed, cast(0 as uint256)) as double)) / 1e18) as claimable,
     if(a.address is null, 'no published allocation', 'commission + own-stake reward (+ own delegations), not split') as note,
-    '0x' || lower(to_hex(s.staker)) as staker_address
+    '0x' || lower(to_hex(s.staker)) as staker_address,
+    h.through_block
 from stakers as s
+cross join head as h
 left join amounts as a on a.address = s.staker
 left join claims as c on c.account = s.staker
 left join roots_on_chain as o on o.new_root = a.merkle_root

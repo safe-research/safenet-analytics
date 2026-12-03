@@ -29,3 +29,4 @@ visualizations:
         - { name: claimable, title: Claimable, type: normal, alignContent: right, isHidden: false, numberFormat: "0,0.00" }
         - { name: note, title: Note, type: normal, alignContent: left, isHidden: false }
         - { name: staker_address, title: Address, type: normal, alignContent: left, isHidden: true }
+        - { name: through_block, title: Through block, type: normal, alignContent: right, isHidden: true }

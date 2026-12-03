@@ -90,13 +90,33 @@ jobs:
           if [ -z "$issue" ]; then
             issue=$(gh issue create --title "$title" --body "Preparing…" | sed 's#.*/##')
           fi
-          link="https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1&title=$(jq -rn --arg t "$title" '$t|@uri')&body=$(jq -rn --arg b "Closes #$issue. Synced by .github/workflows/sync-rewards.yml." '$b|@uri')"
+          # The pull request description: new roots, period, budget, commission split, what to check
+          # (scripts/rewards-sync-body.ts), against the commit before the sync. GitHub truncates
+          # links beyond about 8 KB: then without the sync log (the distributor status stays), and if still too long (a
+          # catch-up of many periods) only "Closes #…". The issue always carries the summary.
+          compare="https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1&title=$(jq -rn --arg t "$title" '$t|@uri')"
+          body_link() { link="$compare&body=$(jq -Rrs '@uri' "$RUNNER_TEMP/pr.md")"; }
+          node scripts/rewards-sync-body.ts --base HEAD~1 --sync-output "$RUNNER_TEMP/sync.txt" --omit-log > "$RUNNER_TEMP/summary.md"
+          node scripts/rewards-sync-body.ts --base HEAD~1 --issue "$issue" --sync-output "$RUNNER_TEMP/sync.txt" > "$RUNNER_TEMP/pr.md"
+          body_link
+          if [ "${#link}" -gt 7500 ]; then
+            node scripts/rewards-sync-body.ts --base HEAD~1 --issue "$issue" --sync-output "$RUNNER_TEMP/sync.txt" --omit-log > "$RUNNER_TEMP/pr.md"
+            body_link
+          fi
+          if [ "${#link}" -gt 7500 ]; then
+            printf 'Closes #%s. Synced by `.github/workflows/sync-rewards.yml`. The summary of the new rewards is in the issue.\n' "$issue" > "$RUNNER_TEMP/pr.md"
+            body_link
+          fi
           {
             echo "New staking rewards were published (ENS \`rewards.safenet-gov.eth\`), and the sync pushed them to \`$branch\`."
             echo
             echo "### → [Create the pull request]($link)"
             echo
-            echo "Opening it starts Validate and the private Dune preview. Before merging, check the preview and \`verify:rewards-apr\` in its comment. Merging closes this issue."
+            echo "Opening it starts Validate and the private Dune preview. Merging closes this issue."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            echo "#### Sync output"
             echo
             echo '```'
             cat "$RUNNER_TEMP/sync.txt"

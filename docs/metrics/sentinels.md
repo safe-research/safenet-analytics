@@ -310,7 +310,7 @@ Six rates per (period, Sentinel): fee, SAFE and total return, each over **locked
   - every ruled dispute's slashed total equals its losers' slashes;
   - no Sentinel committed while not a member;
   - Sentinel USDC.e transfers since deployment equal `balanceOf`;
-  - the distributor's current root is the latest published root, and `cumulativeClaimed` per Sentinel is read on Ethereum;
+  - the distributor's current root is the latest published root, and `cumulativeClaimed` per Sentinel is read on Ethereum. A newer root that ENS pins and that was set on chain in the last 7 days, waiting for the `rewards-sync/*` pull request, is a warning, not an issue (`scripts/lib/rewards-sync.ts`);
   - every dispute has one `DisputeTriggered`, ends only with `DisputeResolved`, `DisputeOutOfScope` or `ArbitrationTimedOut`, never before its freeze, and its deadline is after its freeze block.
 - **Traces.** `--traces` also recounts reverted calls with `trace_filter`. This takes about 15 minutes on the public RPC, which allows 100 blocks per call. Without it, *no commit* and *commit reverted* are compared as a sum.
 - **Where it runs:** after every preview deploy, with the result and representative cases in the pull request comment, and after every production refresh.
