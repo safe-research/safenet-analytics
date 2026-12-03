@@ -13,7 +13,8 @@
 //     every ruled dispute's slashed total equals the slashes of its losers.
 //   - Reads balances and the SAFE distributor: each Sentinel's USDC.e balanceOf (available bond
 //     token), the distributor's merkleRoot() against the latest published root, and
-//     cumulativeClaimed() of every Sentinel.
+//     cumulativeClaimed() of every Sentinel. A root ENS pins and set on chain in the last days but not
+//     synced yet is a warning, not an issue (scripts/lib/rewards-sync.ts).
 //   - With --traces, recounts reverted commit and reveal calls with trace_filter (slow).
 //   - Recounts arbitration rates (by proposal-time cohort), resolution times (freeze to ruling) and
 //     open arbitrations (scripts/lib/arbitration.ts), and each dispute's timestamps and durations,
@@ -35,6 +36,8 @@ import { EVENTS, FEE_TOKEN, ORACLE_FUNCTIONS, AEGIS, REWARDS_DISTRIBUTOR, SAFE_T
 import { loadSentinelRewards } from "../src/sentinel-rewards.ts";
 import { loadState } from "../src/state.ts";
 import { buildRequests, day, fetchSafenetLogs, rpcClient, status, upTo, usdc } from "./lib/recount.ts";
+import { pendingPublication, pendingSyncWarning } from "./lib/rewards-sync.ts";
+import { DEFAULT_ETH_RPC } from "./lib/staking.ts";
 import { arbitrationState, hoursToRuling, openHours, rateDaily, rateWindows, resolution } from "./lib/arbitration.ts";
 import {
   apr,
@@ -53,7 +56,8 @@ import {
 const { values: args } = parseArgs({
   options: {
     rpc: { type: "string", default: process.env.GNOSIS_RPC_URL || "https://rpc.gnosischain.com" },
-    "eth-rpc": { type: "string", default: process.env.ETHEREUM_RPC_URL || "https://ethereum-rpc.publicnode.com" },
+    // The SAFE distributor: eth_call and (pending sync) eth_getLogs, which publicnode refuses without a token.
+    "eth-rpc": { type: "string", default: process.env.ETHEREUM_RPC_URL || DEFAULT_ETH_RPC },
     state: { type: "string" },
     traces: { type: "boolean", default: false },
     out: { type: "string", default: "verification/sentinels.local.json" },
@@ -64,6 +68,8 @@ const rpc = rpcClient(args.rpc!);
 const eth = rpcClient(args["eth-rpc"]!);
 const mismatches: Record<string, unknown>[] = [];
 const issues: string[] = [];
+// Not failures: an expected, temporary state (a reward period set on chain but not synced yet).
+const warnings: string[] = [];
 const near = (a: number, b: number) => Math.abs(a - b) < 5e-7;
 const compare = (where: string, column: string, rpcValue: number | null, duneValue: unknown) => {
   const d = duneValue === null || duneValue === undefined ? null : Number(duneValue);
@@ -206,7 +212,17 @@ for (const s of sentinels) {
 const published = await loadSentinelRewards();
 const latestRoot = published.roots.at(-1)?.merkle_root;
 const onchainRoot = (await call(REWARDS_DISTRIBUTOR.address, "0x2eb4a7ab", "latest", eth)).toLowerCase();
-if (latestRoot !== onchainRoot) issues.push(`distributor root ${onchainRoot} is not the latest published root ${latestRoot}`);
+if (latestRoot !== onchainRoot) {
+  // Only when ENS pins the same root (pendingPublication reads it), as in verify:rewards-apr.
+  const pending = await pendingPublication(eth, {
+    onChainRoot: onchainRoot,
+    committedRoots: published.roots.map((r) => r.merkle_root),
+    // merkleRoot() is read at "latest": search the logs up to the same block.
+    head: Number(await eth.call<string>("eth_blockNumber", [])),
+  });
+  if (pending) warnings.push(pendingSyncWarning(pending));
+  else issues.push(`distributor root ${onchainRoot} is not the latest published root ${latestRoot}`);
+}
 const safeClaimed: Record<string, number> = {};
 for (const s of sentinels)
   safeClaimed[s] = Number(BigInt(await call(REWARDS_DISTRIBUTOR.address, `0xa9919576${addressArg(s)}`, "latest", eth))) / 10 ** SAFE_TOKEN.decimals;
@@ -746,10 +762,12 @@ const report = {
     })(),
   },
   issues,
+  warnings,
   dune: key ? { compared, bounds: Object.fromEntries(Object.entries(dune).map(([k, r]) => [k, boundOf(r)])), as_of_block: overviewAsOf, mismatches } : { skipped: "DUNE_API_KEY not set" },
   representative,
 };
 await mkdir(dirname(args.out!), { recursive: true });
 await writeFile(args.out!, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify({ ...report, representative: representative.length }, null, 2));
+for (const w of warnings) console.log(`::warning::${w}`);
 if (issues.length || mismatches.length) process.exitCode = 1;

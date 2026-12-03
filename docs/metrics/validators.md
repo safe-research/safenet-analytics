@@ -208,6 +208,7 @@ Generated. `kind_row` is `root` or `entry`:
 
 - `validator_overview` reports `as_of_time` and `through_block`: the Gnosis Chain head Dune had at execution.
 - `validator_participation_daily` and `validator_participation_windows` report `through_block`: the block of the last completed ceremony they count.
+- `validator_rewards_by_staker` reports `through_block` (hidden column): the Ethereum head Dune had at execution, through which claims are counted.
 - Stake columns follow the Staking queries' Ethereum data of the same refresh.
 - Empty or not-applicable states:
 
@@ -246,8 +247,8 @@ Generated. `kind_row` is `root` or `entry`:
    - the latest root's proof files (882 for 2026-11-10) add up exactly to `tokenTotal` (cumulative + KYC-withheld);
    - `tokenTotal` never decreases;
    - each period's final root appears in the distributor's on-chain root updates;
-   - no staker has claimed more than its published amount;
-   - Dune rows match the published amounts and the on-chain claims.
+   - no staker has claimed more than its published amount. While a newer root, pinned by ENS and set on chain in the last 7 days, waits for the `rewards-sync/*` pull request, claims are checked against that root's published proofs instead, with a warning (`scripts/lib/rewards-sync.ts`);
+   - Dune rows match the published amounts and the on-chain claims, replayed through the Ethereum block the result covers (`through_block` of `validator_rewards_by_staker`), so claims after the refresh do not count as mismatches.
 5. **Representative cases** with gnosisscan links: RockawayX leaving after epoch 33924, ceremonies a member did not sign, an epoch-rollover ceremony, and the excluded self-initiated ceremony.
 
 Result on 2026-11-05 (`verification/validators.json`, without Dune): every membership and reward check passed at block 49121646, including 14 periods with their final roots set on chain. The Dune comparison runs in the pull request's preview comment. The realized APR and the commission split are verified by `npm run verify:rewards-apr` ([staking.md](staking.md#realized-apr-verificationrewards_aprjson)).

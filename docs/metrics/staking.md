@@ -414,6 +414,7 @@ Stakers with active stake: 887. Outstanding withdrawals: 1,580,929.27 SAFE waiti
 1. **Published source.**
    - The ENS contenthash history is replayed, every rewards DB is fetched as a CAR, and every block is verified against its CID.
    - Proofs add up to `tokenTotal`. The distributor's `merkleRoot()` is the latest root, and every period root appears in `MerkelRootUpdated`.
+   - After a distribution, ENS and the distributor are ahead of the committed data until the `rewards-sync/*` pull request is merged. If ENS pins the distributor's root, that root is not among the recorded ones, and its `MerkelRootUpdated` is at most 7 days old, the first two checks are **warnings** (`warnings` in the report, an annotation on the run), not issues. After 7 days they are issues again (`scripts/lib/rewards-sync.ts`).
    - The per-address payouts recomputed from IPFS equal the recorded ones.
    - Budget identity: `tokenTotal − sentinelTokenTotal − Beta total + unpaid = 5M × elapsed / 52 weeks`.
 2. **Stake.** The Staking events are replayed from Ethereum logs and time-weighted per second, with registration and registered-staker intervals. Per validator, stake and self-stake must equal the reward scripts'.

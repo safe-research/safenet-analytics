@@ -6,6 +6,8 @@
 //      its root; every Aegis period root was set on chain; the per-address payouts recomputed from
 //      the IPFS DBs equal dune/data/validator-rewards.json exactly; and the programme budget holds:
 //      tokenTotal − sentinelTokenTotal − Beta total + unpaid = 5M SAFE × elapsed / 52 weeks.
+//      A period published and set on chain in the last days but not synced yet makes the first two
+//      checks warnings, not issues (scripts/lib/rewards-sync.ts).
 //   2. Stake: every Staking event replayed from Ethereum logs (scripts/lib/staking.ts), weighted by
 //      the exact seconds held (scripts/lib/rewards-apr.ts), with registration and registered-staker
 //      intervals. Per verified period: per-validator stake and self-stake = the recorded split's.
@@ -34,6 +36,7 @@ import { BETA_CONSENSUS, EVENTS, AEGIS, REWARDS_DISTRIBUTOR, VALIDATOR_STAKER_SE
 import { loadState } from "../src/state.ts";
 import { AEGIS_REWARDS_START, BETA_MIN_PAYOUT, loadValidatorRewards, periodEnds, periodPayouts, type ValidatorPeriod } from "../src/validator-rewards.ts";
 import { rpcClient, topicAddress } from "./lib/recount.ts";
+import { pendingRewardsSync, pendingSyncWarning } from "./lib/rewards-sync.ts";
 import { apr, betaPeriods, byValidator, completedPeriods, isBeta, type Period, periodStake, rewardParticipation, type StakerSet } from "./lib/rewards-apr.ts";
 import { DEFAULT_ETH_RPC, fetchStakingEvents } from "./lib/staking.ts";
 import { build, fetchValidatorLogs } from "./lib/validators.ts";
@@ -51,10 +54,16 @@ const { values: args } = parseArgs({
 const gnosis = rpcClient(args.rpc!);
 const eth = rpcClient(args["eth-rpc"]!);
 const issues: string[] = [];
-const checks: { check: string; ok: boolean; detail?: unknown }[] = [];
+// Not failures: an expected, temporary state (a reward period set on chain but not synced yet).
+const warnings: string[] = [];
+const checks: { check: string; ok: boolean; warning?: true; detail?: unknown }[] = [];
 const check = (name: string, ok: boolean, detail?: unknown) => {
   checks.push({ check: name, ok, ...(detail === undefined ? {} : { detail }) });
   if (!ok) issues.push(name);
+};
+const warn = (name: string, warning: string, detail?: unknown) => {
+  checks.push({ check: name, ok: false, warning: true, ...(detail === undefined ? {} : { detail }) });
+  warnings.push(`${name}: ${warning}`);
 };
 const mismatches: Record<string, unknown>[] = [];
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -82,17 +91,26 @@ const gnosisHead = await gnosis.finalized();
 
 const ens = await contenthashHistory(eth, { fromBlock: REWARDS_DISTRIBUTOR.deployBlock, toBlock: ethHead });
 const proofs = new Map<string, Map<string, { cumulativeAmount: string; kycAmount?: string; sentinelAmount?: string }>>();
+let ensRoot: string | undefined;
 for (const h of ens.history) {
   const db = await fetchRewardsDb(h.cid, args.gateway);
   const t = proofTotals(db);
   check(`${h.cid}: ${t.addresses} proofs add up to tokenTotal`, t.cumulative + t.kyc === BigInt(db.index.tokenTotal));
   proofs.set(db.index.merkleRoot.toLowerCase(), db.proofs);
-  if (h === ens.history.at(-1)) {
-    check("ENS contenthash pins the latest recorded root", db.index.merkleRoot.toLowerCase() === data.roots.at(-1)!.merkle_root, { cid: h.cid, root: db.index.merkleRoot });
-  }
+  if (h === ens.history.at(-1)) ensRoot = db.index.merkleRoot.toLowerCase();
 }
 const onChainRoot = (await eth.call<string>("eth_call", [{ to: REWARDS_DISTRIBUTOR.address, data: "0x2eb4a7ab" }, `0x${ethHead.toString(16)}`])).toLowerCase();
-check("distributor merkleRoot() = latest published root", onChainRoot === data.roots.at(-1)!.merkle_root, { block: ethHead, root: onChainRoot });
+const latestRecorded = data.roots.at(-1)!.merkle_root;
+// Published (ENS) and set on chain consistently, only not synced yet: warnings while young.
+const pending =
+  onChainRoot !== latestRecorded
+    ? await pendingRewardsSync(eth, { onChainRoot, ensRoot, committedRoots: data.roots.map((r) => r.merkle_root), head: ethHead })
+    : null;
+const ensDetail = { cid: ens.history.at(-1)?.cid, root: ensRoot };
+if (pending) warn("ENS contenthash pins the latest recorded root", "a newer period is not synced yet", ensDetail);
+else check("ENS contenthash pins the latest recorded root", ensRoot === latestRecorded, ensDetail);
+if (pending) warn("distributor merkleRoot() = latest published root", pendingSyncWarning(pending), { block: ethHead, root: onChainRoot, set_at: pending.set_at, tx: pending.tx });
+else check("distributor merkleRoot() = latest published root", onChainRoot === latestRecorded, { block: ethHead, root: onChainRoot });
 const rootLogs = await eth.getLogs(REWARDS_DISTRIBUTOR.address, [EVENTS.MerkelRootUpdated.topic0], REWARDS_DISTRIBUTOR.deployBlock, ethHead, 250_000);
 const setRoots = new Map(rootLogs.map((l) => [`0x${l.data.slice(66, 130)}`, l]));
 const aegis = periodEnds(data.roots).filter((r) => r.rewards_until > AEGIS_REWARDS_START);
@@ -420,10 +438,12 @@ const report = {
   by_validator: validatorResults,
   checks,
   issues,
+  warnings,
   dune: key ? { compared, mismatches } : { skipped: "DUNE_API_KEY not set" },
   representative,
 };
 await mkdir(dirname(args.out!), { recursive: true });
 await writeFile(args.out!, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify({ ...report, by_validator: validatorResults.length, representative: representative.length }, null, 2));
+for (const w of warnings) console.log(`::warning::${w}`);
 if (issues.length || mismatches.length) process.exitCode = 1;

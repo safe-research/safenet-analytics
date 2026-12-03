@@ -11,7 +11,9 @@
 //     and the stake-status rows add up to the headline; outstanding withdrawals per validator equal
 //     the Staking replay (scripts/lib/staking.ts).
 //   - Rewards: published roots (dune/data/validator-rewards.json) against the distributor's
-//     on-chain root updates and claims; Dune reward rows against the published amounts.
+//     on-chain root updates and claims; Dune reward rows against the published amounts. While a
+//     newer root, pinned by ENS and set on chain, waits for the rewards-sync pull request, claims are
+//     checked against its published proofs, with a warning (scripts/lib/rewards-sync.ts).
 //   - Lists representative cases (membership change, a missed signature, an epoch-rollover
 //     ceremony) with gnosisscan links.
 //
@@ -28,6 +30,7 @@ import { loadState } from "../src/state.ts";
 import { loadValidatorRewards } from "../src/validator-rewards.ts";
 import { multicall } from "./lib/multicall.ts";
 import { rpcClient } from "./lib/recount.ts";
+import { pendingPublication, pendingSyncWarning } from "./lib/rewards-sync.ts";
 import { DEFAULT_ETH_RPC, fetchStakingEvents, replay, safe, withdrawalStatus } from "./lib/staking.ts";
 import { build, fetchValidatorLogs, participation } from "./lib/validators.ts";
 
@@ -43,6 +46,8 @@ const { values: args } = parseArgs({
 const gnosis = rpcClient(args.rpc!);
 const eth = rpcClient(args["eth-rpc"]!);
 const issues: string[] = [];
+// Not failures: an expected, temporary state (a reward period set on chain but not synced yet).
+const warnings: string[] = [];
 const mismatches: Record<string, unknown>[] = [];
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
 const compare = (where: string, column: string, mine: number | string | null, dune: unknown) => {
@@ -244,23 +249,46 @@ const onChainRoots = new Set(distributorLogs.filter((l) => l.topics[0] === EVENT
 const lastRoots = [...new Map(rewards.roots.map((r) => [r.rewards_until, r])).values()];
 const missing = lastRoots.filter((r) => !onChainRoots.has(r.merkle_root)).map((r) => r.rewards_until.slice(0, 10));
 rewardChecks.push({ check: `final root of each of ${lastRoots.length} periods set on chain`, missing, ok: missing.length === 0 });
-const claimed = new Map<string, bigint>();
-for (const l of distributorLogs.filter((x) => x.topics[0] === EVENTS.RewardsClaimed.topic0)) {
-  const a = `0x${l.topics[1].slice(26)}`;
-  claimed.set(a, (claimed.get(a) ?? 0n) + BigInt(l.data.slice(0, 66)));
-}
+// Claimed per address through a block (all fetched logs by default).
+const claimLogs = distributorLogs.filter((x) => x.topics[0] === EVENTS.RewardsClaimed.topic0);
+const claimsThrough = (block = ethHead) => {
+  const m = new Map<string, bigint>();
+  for (const l of claimLogs.filter((x) => Number(x.blockNumber) <= block)) {
+    const a = `0x${l.topics[1].slice(26)}`;
+    m.set(a, (m.get(a) ?? 0n) + BigInt(l.data.slice(0, 66)));
+  }
+  return m;
+};
+const claimed = claimsThrough();
 const latestRoot = rewards.roots.at(-1)!.merkle_root;
-for (const e of rewards.entries.filter((x) => x.merkle_root === latestRoot)) {
-  const c = claimed.get(e.address) ?? 0n;
-  if (c > BigInt(e.cumulative_amount)) issues.push(`${e.address} claimed more than its published cumulative amount`);
+// Claims are live: after a distribution they can draw on a root that is set on chain but not synced
+// yet. Then the cap is that root's published proofs (ENS → IPFS), not the committed latest root.
+const onChainRoot = (await eth.call<string>("eth_call", [{ to: REWARDS_DISTRIBUTOR.address, data: "0x2eb4a7ab" }, `0x${ethHead.toString(16)}`])).toLowerCase();
+const pending =
+  onChainRoot !== latestRoot ? await pendingPublication(eth, { onChainRoot, committedRoots: rewards.roots.map((r) => r.merkle_root), head: ethHead }) : null;
+if (pending) warnings.push(`${pendingSyncWarning(pending)}; claims checked against its published proofs (${pending.cid})`);
+if (pending) {
+  // Every claimant, including addresses the pending root adds: the proofs cover all recipients.
+  for (const [a, c] of claimed)
+    if (c > BigInt(pending.proofs.get(a)?.cumulativeAmount ?? "0")) issues.push(`${a} claimed more than its published cumulative amount under ${pending.root}`);
+} else {
+  for (const e of rewards.entries.filter((x) => x.merkle_root === latestRoot)) {
+    const c = claimed.get(e.address) ?? 0n;
+    if (c > BigInt(e.cumulative_amount)) issues.push(`${e.address} claimed more than its published cumulative amount`);
+  }
 }
 for (const c of rewardChecks) if (!c.ok) issues.push(`rewards check failed: ${c.check}`);
+let claimsBlock: number | undefined;
 if (dune.validator_rewards_by_staker) {
+  // Claims through the Ethereum block the result covers: claims after Dune's run are not in it.
+  claimsBlock = blockOf(dune.validator_rewards_by_staker);
+  if (claimsBlock !== undefined && claimsBlock > ethHead) issues.push(`validator_rewards_by_staker through_block ${claimsBlock} is after the RPC head ${ethHead}`);
+  const claimedAtDune = claimsBlock === undefined ? claimed : claimsThrough(claimsBlock);
   for (const r of dune.validator_rewards_by_staker.rows) {
     const a = String(r.staker_address);
     const e = rewards.entries.find((x) => x.merkle_root === latestRoot && x.address === a);
     compare(`rewards ${a}`, "allocated", e ? safe(BigInt(e.cumulative_amount) + BigInt(e.kyc_amount)) : 0, r.allocated);
-    compare(`rewards ${a}`, "claimed", safe(claimed.get(a) ?? 0n), r.claimed);
+    compare(`rewards ${a}`, "claimed", safe(claimedAtDune.get(a) ?? 0n), r.claimed);
   }
   compared.push("validator_rewards_by_staker");
 }
@@ -325,10 +353,12 @@ const report = {
   membership_checks: membershipChecks,
   reward_checks: rewardChecks,
   issues,
-  dune: key ? { compared, through_block: duneBlock ?? null, daily_block: dailyBlock ?? null, windows_block: windowsBlock ?? null, staking_block: stakingBlock ?? null, mismatches } : { skipped: "DUNE_API_KEY not set" },
+  warnings,
+  dune: key ? { compared, through_block: duneBlock ?? null, daily_block: dailyBlock ?? null, windows_block: windowsBlock ?? null, staking_block: stakingBlock ?? null, claims_block: claimsBlock ?? null, mismatches } : { skipped: "DUNE_API_KEY not set" },
   representative,
 };
 await mkdir(dirname(args.out!), { recursive: true });
 await writeFile(args.out!, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify({ ...report, representative: representative.length }, null, 2));
+for (const w of warnings) console.log(`::warning::${w}`);
 if (issues.length || mismatches.length) process.exitCode = 1;
