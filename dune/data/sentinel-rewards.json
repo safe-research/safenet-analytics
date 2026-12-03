@@ -12,7 +12,8 @@
   "cids": [
     "bafybeiczeo7uiupwte7dfa3yaus6dogwauxbookpvcgmxebbga5jtp7afq",
     "bafybeibncjvxsa22w64cnpv43pr6zzhggnlkoe3hldpfxwjosex5oxz2em",
-    "bafybeia3dwqf2lrsslbx72jagyokkvctnxvhcrgeikdh3dyub5hcszakdi"
+    "bafybeia3dwqf2lrsslbx72jagyokkvctnxvhcrgeikdh3dyub5hcszakdi",
+    "bafybeih6oj5g56hogn5tl5nb5iomdnnqusz2ngb274hvn7w6nhzzhjoaam"
   ],
   "roots": [
     {
@@ -134,6 +135,12 @@
       "published_at": "2026-11-18T13:47:59.000Z",
       "rewards_until": "2026-11-10T00:00:00.000Z",
       "merkle_root": "0xe65e3fecd0e1276dfaaf820e64132d0f56d3dc0dbc46d29b2ae8e0cafa7fc23d"
+    },
+    {
+      "commit": "bafybeih6oj5g56hogn5tl5nb5iomdnnqusz2ngb274hvn7w6nhzzhjoaam",
+      "published_at": "2026-12-02T14:51:59.000Z",
+      "rewards_until": "2026-11-24T00:00:00.000Z",
+      "merkle_root": "0xf19af812c75604158c965116184052315d37cf12eb670aa92ea8c36adee81cee"
     }
   ],
   "entries": [
@@ -164,6 +171,34 @@
       "cumulative_amount": "15384615384615384615384",
       "kyc_amount": "15384615384615384615384",
       "sentinel_amount": "30769230769230769230768"
+    },
+    {
+      "address": "0x101d59dbb8c5e70f45d52634f23800fca4fbe031",
+      "merkle_root": "0xf19af812c75604158c965116184052315d37cf12eb670aa92ea8c36adee81cee",
+      "cumulative_amount": "0",
+      "kyc_amount": "0",
+      "sentinel_amount": "0"
+    },
+    {
+      "address": "0x6d081448c04d9ef7cf8ecf54207b1931ecc25312",
+      "merkle_root": "0xf19af812c75604158c965116184052315d37cf12eb670aa92ea8c36adee81cee",
+      "cumulative_amount": "46153846153846153846152",
+      "kyc_amount": "0",
+      "sentinel_amount": "46153846153846153846152"
+    },
+    {
+      "address": "0xb28eb357bfa420c17bae3e6bfdb50094fb5babf2",
+      "merkle_root": "0xf19af812c75604158c965116184052315d37cf12eb670aa92ea8c36adee81cee",
+      "cumulative_amount": "0",
+      "kyc_amount": "0",
+      "sentinel_amount": "0"
+    },
+    {
+      "address": "0xc84a0928632382e75c543acced101b9525027362",
+      "merkle_root": "0xf19af812c75604158c965116184052315d37cf12eb670aa92ea8c36adee81cee",
+      "cumulative_amount": "46153846153846153846152",
+      "kyc_amount": "0",
+      "sentinel_amount": "46153846153846153846152"
     }
   ]
 }
