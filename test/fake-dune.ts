@@ -43,6 +43,8 @@ export class FakeDune {
   dashboardArchive = false;
   // Visualization IDs whose DELETE fails with 500, as Dune sometimes does.
   failingVisualizationDeletes = new Set<number>();
+  // Whether a dashboard PATCH ignores empty widget arrays instead of removing all widgets.
+  emptyWidgetArraysIgnored = false;
   // Query IDs whose next executions fail, with Dune's error (consumed one per execution).
   failingExecutions = new Map<number, { times: number; message: string }>();
   executionCredits = 1.5;
@@ -176,6 +178,8 @@ export class FakeDune {
       }
       if (method === "DELETE") {
         if (this.failingVisualizationDeletes.has(v.id)) return json(500, { error: "An internal error occurred" });
+        if ([...this.dashboards.values()].some((d) => d.visualization_widgets.some((w) => w.visualization_id === v.id)))
+          return json(409, { error: "Cannot delete a visualization used by dashboards. Remove it from dashboards first." });
         this.visualizations.delete(v.id);
         return json(200, { ok: true });
       }
@@ -203,12 +207,13 @@ export class FakeDune {
       if (method === "PATCH") {
         for (const k of ["name", "slug", "is_private", "tags"] as const) if (body[k] !== undefined) Object.assign(d, { [k]: body[k] });
         if (body.is_private && this.privacy !== "ok") d.is_private = false;
-        if (body.visualization_widgets)
+        const replace = (a: unknown[] | undefined) => a && (a.length || !this.emptyWidgetArraysIgnored);
+        if (replace(body.visualization_widgets))
           d.visualization_widgets = body.visualization_widgets.map((w: { visualization_id: number; position: Position }) => ({
             widget_id: this.#widget++,
             ...w,
           }));
-        if (body.text_widgets)
+        if (replace(body.text_widgets))
           d.text_widgets = body.text_widgets.map((w: { text: string; position: Position }) => ({ widget_id: this.#widget++, ...w }));
         return json(200, this.#dash(d));
       }
