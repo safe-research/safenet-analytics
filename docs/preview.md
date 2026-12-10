@@ -102,10 +102,8 @@ The cleanup:
 2. **Checks dependencies.** It reads every other query of the team. If any of them reads a candidate (`query_<id>`), it stops and changes nothing, as it does if any recorded resource fails the conditions above.
 3. **Removes, in order:**
    1. Empties each dashboard, renames it `[Archived] …` and archives it. Dune's archive changes the slug to `archived-<slug>`. A rerun treats such a private dashboard without visualizations as done and leaves it alone. The archive endpoint is unverified; if the API has none, the dashboard stays private and empty, and the run lists the UI step to delete it. Each dashboard is read back after emptying, and any visualizations Dune kept on it are logged.
-   2. Deletes the preview visualizations. Dune refuses to delete a visualization that a dashboard still shows (HTTP 409), and sometimes fails with 5xx. The run then keeps that visualization, lists it under *Manual steps*, and goes on.
-      - If one of the track's own dashboards still shows it, its query is archived as usual. That dashboard is private and archived.
-      - If a dashboard outside the track shows it, for example one it was added to by hand, its query is kept too, so that dashboard keeps working. Dashboards cannot be listed through the API, so only this refusal reveals such a dashboard.
-   3. Archives the preview queries. Archiving can be undone in Dune.
+   2. Deletes the preview visualizations. Dune sometimes fails with 5xx; that visualization then stays on its archived query. Dune also refuses to delete a visualization that a dashboard still shows (HTTP 409). That dashboard may be one of the track's own, if Dune kept its widgets, but it may also be one outside the track, for example one the visualization was added to by hand. Dashboards cannot be listed through the API, and the refusal doesn't say which. So the visualization's query is kept, together with every query it reads, and renamed `[Kept] …`. A dashboard showing it keeps working, and a later preview of the track doesn't adopt and overwrite it, since previews match queries by name. Either way the run lists the visualizations under *Manual steps* and goes on. A rerun leaves kept queries alone.
+   3. Archives the other preview queries. Archiving can be undone in Dune.
 4. **Reports schedules.** Preview queries never get schedules from this repository. If Dune reports a schedule set in its UI, the run names it so it can be checked.
 5. **Clears the mappings.** It removes `previews/<track>.json` and `screenshots/<track>/` from `dune-preview-state`.
 

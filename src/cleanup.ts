@@ -21,6 +21,8 @@ export type CleanupItem = {
   reason: string;
   /** Visualizations: the query they belong to. */
   queryId?: number;
+  /** Queries: the IDs its SQL reads (query_<id>). */
+  reads?: number[];
 };
 
 export type CleanupPlan = { track: string; items: CleanupItem[]; blockers: string[]; notes: string[] };
@@ -65,6 +67,10 @@ export async function planCleanup(
       items.push({ resource: "query", key, id: t.id, action: "forget", reason: "already archived or gone in Dune" });
       continue;
     }
+    if (q.name.startsWith(KEPT)) {
+      items.push({ resource: "query", key, id: t.id, action: "forget", reason: "kept by an earlier cleanup: a dashboard outside the track uses it" });
+      continue;
+    }
     // Preview queries may be public (preview.yaml private_queries); a public one must also carry
     // the track's preview name.
     const prefix = previewQueryName(track, "");
@@ -76,11 +82,17 @@ export async function planCleanup(
       if ((q as Record<string, unknown>)[field])
         notes.push(`query ${key} (${t.id}) has a Dune-side ${field}; it stops with archiving, check it is gone in the Dune UI`);
     candidates.add(t.id);
-    items.push({ resource: "query", key, id: t.id, action: "archive", reason: `${q.is_private ? "private" : "preview name"}, tagged ${tag}` });
+    items.push({
+      resource: "query",
+      key,
+      id: t.id,
+      action: "archive",
+      reason: `${q.is_private ? "private" : "preview name"}, tagged ${tag}`,
+      reads: sqlQueryIds(q.query_sql ?? ""),
+    });
   }
 
   // Visualizations
-  const vizCandidates = new Set<number>();
   for (const [key, t] of Object.entries(preview.visualizations)) {
     const g = guarded("visualizations", t.id);
     if (g) {
@@ -100,11 +112,11 @@ export async function planCleanup(
       blockers.push(`visualization ${key} (${t.id}) belongs to query ${v.query_id}, which is not a cleanup candidate`);
       continue;
     }
-    vizCandidates.add(t.id);
     items.push({ resource: "visualization", key, id: t.id, action: "delete", reason: `on preview query ${v.query_id}`, queryId: v.query_id });
   }
 
   // Dashboards
+  const trackViz = new Set(Object.values(preview.visualizations).map((t) => t.id));
   for (const [key, t] of Object.entries(preview.dashboards)) {
     const id = t.id;
     const g = guarded("dashboards", id);
@@ -118,7 +130,9 @@ export async function planCleanup(
     )
       items.push({ resource: "dashboard", key: d.slug, id, action: "forget", reason: "already emptied and archived by an earlier cleanup" });
     else {
-      const foreign = (d.visualization_widgets ?? []).map((w) => w.visualization_id).filter((v) => !vizCandidates.has(v));
+      // The track's own visualizations are not foreign, also those already handled by an earlier
+      // run (whose query is archived or kept) that Dune still shows here.
+      const foreign = (d.visualization_widgets ?? []).map((w) => w.visualization_id).filter((v) => !trackViz.has(v));
       if (!d.is_private) blockers.push(`dashboard ${d.slug} (${id}) is public; previews are private, check it is the right dashboard`);
       if (foreign.length) blockers.push(`dashboard ${d.slug} (${id}) shows visualizations that are not preview resources: ${foreign.join(", ")}`);
       if (!isPreviewSlug(d.slug) && !isArchivedPreviewSlug(d.slug)) blockers.push(`dashboard ${id} has slug ${d.slug}, not a preview slug`);
@@ -156,6 +170,9 @@ export function formatCleanup(p: CleanupPlan): string {
 }
 
 const ARCHIVED = "[Archived] ";
+// Name prefix of a preview query a cleanup kept because a dashboard outside the track uses it. The
+// new name also keeps later previews of the track from adopting it (they match by name).
+export const KEPT = "[Kept] ";
 
 // Dune's archive endpoint renames a dashboard's slug to archived-<slug> (seen on
 // safenet-preview-sentinels in October 2026).
@@ -164,13 +181,15 @@ const isArchivedPreviewSlug = (slug: string) => slug.startsWith("archived-") && 
 // Applies a plan without blockers: dashboards first (so they no longer show the visualizations),
 // then visualizations, then queries. Returns the emptied preview state.
 //
-// Dune sometimes refuses to delete a visualization: HTTP 5xx, or 409 while a dashboard still shows
-// it. Such a visualization is left in place and listed, and the run goes on, so a refused delete
-// never leaves a track half cleaned up:
-// - still on one of the track's own dashboards (Dune kept widgets the emptying should have
-//   removed; that dashboard is private and archived): its query is archived as usual;
-// - on a dashboard outside the track (added by hand; dashboards cannot be listed, so the plan
-//   cannot see this): its query is kept too, so that dashboard keeps working.
+// Dune sometimes refuses to delete a visualization. Such a visualization is left in place and
+// listed, and the run goes on, so a refused delete never leaves a track half cleaned up:
+// - HTTP 5xx: it stays on its query, which is archived as usual.
+// - HTTP 409, a dashboard still shows it. That may be one of the track's own dashboards (if Dune
+//   kept widgets the emptying should have removed; each is read back and logged), but also one
+//   outside the track (added by hand; dashboards cannot be listed), and the refusal cannot tell
+//   which. So its query is kept, with every query that query reads, and renamed "[Kept] …": a
+//   dashboard showing it keeps working, and later previews of the track do not adopt and
+//   overwrite it. A rerun forgets kept queries.
 export async function applyCleanup(
   p: CleanupPlan,
   client: DuneClient,
@@ -178,8 +197,6 @@ export async function applyCleanup(
 ): Promise<{ state: State; manual: string[] }> {
   if (p.blockers.length) throw new Error("refusing to clean up: the plan has blockers");
   const manual: string[] = [];
-  // Visualizations Dune still shows on the track's own dashboards after emptying them.
-  const onOwnDashboards = new Map<number, string>();
   for (const i of p.items.filter((x) => x.resource === "dashboard" && x.action === "remove")) {
     await client.updateDashboard(i.id, {
       name: `${ARCHIVED}Safenet preview ${p.track}`,
@@ -188,10 +205,7 @@ export async function applyCleanup(
       text_widgets: [],
     });
     const left = (await client.getDashboard(i.id))?.visualization_widgets ?? [];
-    if (left.length) {
-      log(`Dune kept ${left.length} visualizations on dashboard ${i.key} (${i.id}) after emptying it`);
-      for (const w of left) onOwnDashboards.set(w.visualization_id, i.key);
-    }
+    if (left.length) log(`Dune kept ${left.length} visualizations on dashboard ${i.key} (${i.id}) after emptying it`);
     if (await client.archiveDashboard(i.id)) log(`archived dashboard ${i.key} (${i.id})`);
     else {
       log(`emptied dashboard ${i.key} (${i.id}); the API cannot archive it`);
@@ -201,43 +215,66 @@ export async function applyCleanup(
       );
     }
   }
-  const kept: CleanupItem[] = [];
+  const failed: CleanupItem[] = [];
   const inUse: CleanupItem[] = [];
-  const keptQueries = new Set<number>();
   for (const i of p.items.filter((x) => x.resource === "visualization" && x.action === "delete")) {
     try {
       await client.deleteVisualization(i.id);
       log(`deleted visualization ${i.key} (${i.id})`);
     } catch (e) {
       if (!(e instanceof DuneApiError && (e.status >= 500 || e.status === 409))) throw e;
-      if (e.status === 409 && !onOwnDashboards.has(i.id)) {
+      if (e.status === 409) {
         inUse.push(i);
-        if (i.queryId !== undefined) keptQueries.add(i.queryId);
-        log(`Dune refused to delete visualization ${i.key} (${i.id}): a dashboard outside this track shows it; it and its query are kept`);
-        continue;
+        log(`Dune refused to delete visualization ${i.key} (${i.id}): a dashboard still shows it; it and its query are kept`);
+      } else {
+        failed.push(i);
+        log(`Dune refused to delete visualization ${i.key} (${i.id}): ${e.message}; it stays on its archived query`);
       }
-      kept.push(i);
-      log(`Dune refused to delete visualization ${i.key} (${i.id}): ${e.message}; it stays on its archived query`);
     }
   }
-  for (const i of p.items.filter((x) => x.resource === "query" && x.action === "archive")) {
-    if (keptQueries.has(i.id)) {
-      log(`kept query ${i.key} (${i.id}): a visualization of it is shown outside this track`);
+  const queries = p.items.filter((x) => x.resource === "query" && x.action === "archive");
+  const keep = keptQueries(queries, inUse);
+  for (const i of queries) {
+    if (keep.has(i.id)) {
+      const q = await client.getQuery(i.id);
+      if (q && !q.name.startsWith(KEPT))
+        await client.updateQuery(i.id, {
+          name: `${KEPT}${q.name}`,
+          description: q.description ?? "",
+          query_sql: q.query_sql,
+          tags: q.tags ?? [],
+          parameters: q.parameters ?? [],
+        });
+      log(`kept query ${i.key} (${i.id}) as "${KEPT}…": ${inUse.some((v) => v.queryId === i.id) ? "a dashboard shows a visualization of it" : "a kept query reads it"}`);
       continue;
     }
     await client.archiveQuery(i.id);
     log(`archived query ${i.key} (${i.id})`);
   }
-  if (kept.length)
+  if (failed.length)
     manual.push(
-      `Dune refused to delete ${kept.length} visualizations (${kept.map((i) => i.id).join(", ")}). They remain on their archived ` +
+      `Dune refused to delete ${failed.length} visualizations (${failed.map((i) => i.id).join(", ")}). They remain on their archived ` +
         "preview queries and are shown on no public dashboard; nothing needs to be done unless you want them gone (delete them in the Dune UI).",
     );
   if (inUse.length)
     manual.push(
-      `${inUse.length} preview visualizations (${inUse.map((i) => i.id).join(", ")}) are shown on a dashboard outside this track, ` +
-        "so they and their queries were kept. Find that dashboard in Dune (open each visualization's query, then its dashboards), " +
-        "replace the preview visualization there with the production one, then delete the preview query in the Dune UI.",
+      `Dune refused to delete ${inUse.length} preview visualizations (${inUse.map((i) => i.id).join(", ")}) because a dashboard still shows them. ` +
+        `They and ${keep.size} queries (${[...keep].join(", ")}, renamed "${KEPT}…") were kept. If the run logged ` +
+        '"Dune kept … visualizations on dashboard", that is the track\'s own archived dashboard. Otherwise find the dashboard in Dune, ' +
+        "replace the preview visualizations there with production ones, then archive the kept queries in the Dune UI.",
     );
   return { state: emptyState(), manual };
+}
+
+/** Queries of visualizations a dashboard still shows, and every candidate query those read, transitively. */
+function keptQueries(queries: CleanupItem[], inUse: CleanupItem[]): Set<number> {
+  const reads = new Map(queries.map((q) => [q.id, q.reads ?? []]));
+  const keep = new Set<number>();
+  const todo = inUse.flatMap((v) => (v.queryId === undefined ? [] : [v.queryId]));
+  for (let id = todo.pop(); id !== undefined; id = todo.pop()) {
+    if (keep.has(id) || !reads.has(id)) continue;
+    keep.add(id);
+    todo.push(...reads.get(id)!);
+  }
+  return keep;
 }

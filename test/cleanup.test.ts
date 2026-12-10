@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
-import { applyCleanup, planCleanup } from "../src/cleanup.ts";
+import { applyCleanup, KEPT, planCleanup } from "../src/cleanup.ts";
 import { loadConfig } from "../src/config.ts";
 import { runDeploy } from "../src/deploy.ts";
 import { loadPreviewSettings, productionGuard, toPreview } from "../src/preview.ts";
@@ -96,34 +96,64 @@ describe("preview cleanup", () => {
     assert.ok(again.items.filter((i) => i.resource === "query").every((i) => i.action === "forget"));
   });
 
-  test("visualizations Dune keeps on the track's own dashboards after emptying them do not stop the cleanup", async () => {
-    // Dune refuses to delete a visualization a dashboard still shows (409). If the emptying PATCH
-    // left the widgets in place, the track's own private dashboards are what still show them.
+  // A dashboard outside the track (added by hand) shows a visualization of transaction_checks_daily,
+  // which reads safenet_events.
+  const showElsewhere = () => {
+    const [vizKey, viz] = Object.entries(preview.visualizations).find(([k]) => k.startsWith("transaction_checks_daily/"))!;
+    const other = fake.seedDashboard({ name: "Someone's dashboard", slug: "someones-dashboard", vizIds: [viz.id] });
+    return { vizKey, vizId: viz.id, other: other.dashboard_id, kept: [preview.queries.transaction_checks_daily.id, preview.queries.safenet_events.id] };
+  };
+
+  test("a visualization a dashboard outside the track shows is kept, with its query and the queries that one reads", async () => {
+    const x = showElsewhere();
+    const p = await planCleanup(settings.track, preview, production, fake.client(), options);
+    assert.deepEqual(p.blockers, []);
+    const { manual } = await applyCleanup(p, fake.client(), quiet);
+    assert.ok(fake.visualizations.has(x.vizId), x.vizKey);
+    assert.deepEqual(fake.dashboards.get(x.other)!.visualization_widgets.map((w) => w.visualization_id), [x.vizId]);
+    for (const id of x.kept) {
+      const q = fake.queries.get(id)!;
+      assert.equal(q.is_archived, false, q.name);
+      assert.ok(q.name.startsWith(KEPT), q.name);
+    }
+    for (const [key, t] of Object.entries(preview.queries)) if (!x.kept.includes(t.id)) assert.equal(fake.queries.get(t.id)!.is_archived, true, key);
+    for (const [key, t] of Object.entries(preview.visualizations)) if (t.id !== x.vizId) assert.ok(!fake.visualizations.has(t.id), key);
+    assert.ok(manual.some((m) => m.includes(`(${x.vizId}) because a dashboard still shows them`)), manual.join("\n"));
+  });
+
+  test("a later preview of the track does not adopt and overwrite a kept query", async () => {
+    const x = showElsewhere();
+    await applyCleanup(await planCleanup(settings.track, preview, production, fake.client(), options), fake.client(), quiet);
+    const sql = x.kept.map((id) => fake.queries.get(id)!.query_sql);
+    const next = (
+      await runDeploy(toPreview(config, settings, { sha: "b".repeat(40) }), emptyState(), fake.client(), {
+        log: quiet,
+        force: true,
+        guards: [productionGuard(production)],
+        requirePrivate: true,
+      })
+    ).state;
+    for (const id of x.kept) assert.ok(!Object.values(next.queries).some((t) => t.id === id), `query ${id} adopted`);
+    assert.deepEqual(x.kept.map((id) => fake.queries.get(id)!.query_sql), sql);
+  });
+
+  test("if Dune keeps the widgets on the track's own dashboards, everything they show is kept, and a rerun completes", async () => {
+    // Dune refuses to delete a visualization a dashboard shows (409), and the refusal cannot tell
+    // the track's own dashboard from another one: the queries are kept.
     fake.emptyWidgetArraysIgnored = true;
-    const vizIds = Object.values(preview.visualizations).map((t) => t.id);
     const lines: string[] = [];
     const p = await planCleanup(settings.track, preview, production, fake.client(), options);
     const { manual } = await applyCleanup(p, fake.client(), (l) => lines.push(l));
     assert.ok(lines.some((l) => /^Dune kept \d+ visualizations on dashboard/.test(l)), lines.join("\n"));
-    for (const t of Object.values(preview.queries)) assert.equal(fake.queries.get(t.id)!.is_archived, true);
     for (const t of Object.values(preview.dashboards)) assert.equal(fake.dashboards.get(t.id)!.is_private, true);
-    assert.ok(manual.some((m) => m.startsWith(`Dune refused to delete ${vizIds.length} visualizations`)), manual.join("\n"));
-  });
-
-  test("a preview visualization shown on a dashboard outside the track is kept, with its query", async () => {
-    const [vizKey, viz] = Object.entries(preview.visualizations)[0];
-    const queryId = fake.visualizations.get(viz.id)!.query_id;
-    const other = fake.seedDashboard({ name: "Someone's dashboard", slug: "someones-dashboard", vizIds: [viz.id] });
-    const p = await planCleanup(settings.track, preview, production, fake.client(), options);
-    assert.deepEqual(p.blockers, []);
-    const { manual } = await applyCleanup(p, fake.client(), quiet);
-    assert.ok(fake.visualizations.has(viz.id), vizKey);
-    assert.equal(fake.queries.get(queryId)!.is_archived, false);
-    assert.deepEqual(fake.dashboards.get(other.dashboard_id)!.visualization_widgets.map((w) => w.visualization_id), [viz.id]);
-    // Everything else of the track is removed.
-    for (const [key, t] of Object.entries(preview.visualizations)) if (key !== vizKey) assert.ok(!fake.visualizations.has(t.id), key);
-    for (const t of Object.values(preview.queries)) if (t.id !== queryId) assert.equal(fake.queries.get(t.id)!.is_archived, true);
-    assert.ok(manual.some((m) => m.includes(`(${viz.id}) are shown on a dashboard outside this track`)), manual.join("\n"));
+    const shown = new Set(Object.values(preview.dashboards).flatMap((t) => fake.dashboards.get(t.id)!.visualization_widgets.map((w) => w.visualization_id)));
+    for (const v of shown) assert.equal(fake.queries.get(fake.visualizations.get(v)!.query_id)!.is_archived, false);
+    assert.ok(manual.some((m) => m.includes("because a dashboard still shows them")), manual.join("\n"));
+    // The mapping was not cleared (the state write failed): a rerun has no blockers.
+    const again = await planCleanup(settings.track, preview, production, fake.client(), options);
+    assert.deepEqual(again.blockers, []);
+    assert.ok(again.items.filter((i) => i.resource !== "dashboard").every((i) => i.action === "forget"), JSON.stringify(again.items));
+    await applyCleanup(again, fake.client(), quiet);
   });
 
   test("a dashboard Dune archived as archived-<slug> by an earlier cleanup is left alone", async () => {
