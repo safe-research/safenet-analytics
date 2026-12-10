@@ -36,6 +36,7 @@ jobs:
     env:
       DUNE_API_KEY: ${{ secrets.DUNE_API_KEY }}
       TRACK: ${{ inputs.track }}
+      GH_TOKEN: ${{ github.token }}
       CI: "true"
     steps:
       - uses: actions/checkout@v5
@@ -66,13 +67,6 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/preview-state"
           git rm -rq --ignore-unmatch "previews/$TRACK.json" "screenshots/$TRACK"
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Clean up preview track $TRACK"
-          # Other tracks may have pushed meanwhile (different files): rebase and retry.
-          for attempt in 1 2 3 4 5; do
-            git push origin dune-preview-state && exit 0
-            git pull --rebase --quiet origin dune-preview-state || exit 1
-          done
-          exit 1
+          # Through the API, so the commit is signed. Other tracks may have pushed meanwhile
+          # (different files): it then commits on top of theirs.
+          node "$GITHUB_WORKSPACE/scripts/commit-staged.ts" --cwd . --branch dune-preview-state --message "Clean up preview track $TRACK"
