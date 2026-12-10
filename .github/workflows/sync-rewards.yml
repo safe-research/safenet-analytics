@@ -7,8 +7,9 @@ name: Sync rewards
 # merging that pull request. The sync also derives the commission split from the published payouts
 # and chain data (docs/metrics/staking.md#commission-split).
 #
-# It pushes only its own rewards-sync/* branch, with GITHUB_TOKEN, never main: no deploy key, because
-# main's ruleset lets every write deploy key bypass it (docs/setup.md). It does not open the pull
+# It writes only its own rewards-sync/* branch, with GITHUB_TOKEN, never main: not with the CI App's
+# token, because main's ruleset lets the App bypass it (docs/setup.md). The commit is made through
+# the API (scripts/commit-staged.ts), so GitHub signs it. It does not open the pull
 # request itself: the safe-research organization does not let GitHub Actions create pull requests,
 # and a pull request a person opens starts Validate and Preview by itself. Pushes made with
 # GITHUB_TOKEN start no workflows, so when a pull request for the branch is already open, its preview
@@ -66,14 +67,13 @@ jobs:
           branch="rewards-sync/$root"
           title="Sync published rewards through $root"
           npm run typecheck && npm test && npm run validate
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
           git add -A dune
-          git commit -m "$title"
           # A branch of a previous run for the same root is replaced: the sync is deterministic.
+          # Committed through the API, so the commit is signed.
           case "$branch" in rewards-sync/*) ;; *) echo "refusing to push $branch"; exit 1 ;; esac
-          git push --force origin "HEAD:refs/heads/$branch"
+          sha=$(node scripts/commit-staged.ts --branch "$branch" --create-from "$(git rev-parse HEAD)" --message "$title")
+          # Later steps read the commit (rewards-sync-body.ts --base HEAD~1).
+          git fetch --quiet origin "refs/heads/$branch" && git switch --quiet --discard-changes -c "$branch" "$sha"
           gh workflow run validate.yml --ref "$branch"
 
           # Already a pull request for the branch (opened by a person): start its preview again.

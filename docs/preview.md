@@ -89,7 +89,7 @@ One-time steps, done in GitHub and Dune by someone with admin access:
 2. skips the cleanup if another open pull request uses the same track, or if the track has no state on `dune-preview-state`;
 3. otherwise starts *Preview cleanup* on `main` for the track, not as a dry run.
 
-It runs no code of the pull request and has no Dune key. A shared track is cleaned up when its last open pull request closes. *Preview cleanup* has its own concurrency group (`dune-preview-cleanup`), so it never cancels a pending preview run. Both workflows rebase and retry when they push to `dune-preview-state`. If the `dune-preview` environment requires reviewers, each automatic cleanup waits for approval like a preview deploy.
+It runs no code of the pull request and has no Dune key. A shared track is cleaned up when its last open pull request closes. *Preview cleanup* has its own concurrency group (`dune-preview-cleanup`), so it never cancels a pending preview run. Both workflows commit to `dune-preview-state` through the API and retry on top of each other's commits; if both changed the same track's files, the later one stops instead of overwriting. If the `dune-preview` environment requires reviewers, each automatic cleanup waits for approval like a preview deploy.
 
 **By hand**, for tracks from before the automation or a cleanup that stopped on a blocker: run *Actions → Preview cleanup → Run workflow* on `main` with the track, first with *dry run* (the default), then without. Locally: `npm run dune -- cleanup-preview --track <track> [--dry-run]`, with the track's state file at `dune/.preview/<track>.json`.
 

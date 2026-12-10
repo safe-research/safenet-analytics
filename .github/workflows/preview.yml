@@ -250,16 +250,17 @@ jobs:
           fi
           cd "$DIR"
           git add -A
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Preview $TRACK: #$PR at ${SHA::7}"
-          # Other tracks may have pushed meanwhile (different files): rebase and retry.
-          for attempt in 1 2 3 4 5; do
-            git push origin dune-preview-state && exit 0
-            git pull --rebase --quiet origin dune-preview-state || exit 1
-          done
-          exit 1
+          # Through the API, so the commit is signed. Other tracks may have pushed meanwhile
+          # (different files): it then commits on top of theirs. Uses main's copy of the script,
+          # which pull requests based on an older main lack.
+          script="$GITHUB_WORKSPACE/scripts/commit-staged.ts"
+          if git -C "$GITHUB_WORKSPACE" cat-file -e origin/main:scripts/commit-staged.ts 2>/dev/null; then
+            script="$RUNNER_TEMP/commit/commit-staged.ts"
+            mkdir -p "$RUNNER_TEMP/commit/lib"
+            git -C "$GITHUB_WORKSPACE" show origin/main:scripts/commit-staged.ts > "$script"
+            git -C "$GITHUB_WORKSPACE" show origin/main:scripts/lib/api-commit.ts > "$RUNNER_TEMP/commit/lib/api-commit.ts"
+          fi
+          node "$script" --cwd . --branch dune-preview-state --message "Preview $TRACK: #$PR at ${SHA::7}"
 
       - uses: actions/upload-artifact@v7
         if: always() && steps.current.outputs.skip != 'true'
