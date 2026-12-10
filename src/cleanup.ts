@@ -1,5 +1,6 @@
 // Removes a preview track's Dune resources after its work has been merged and verified
-// (docs/preview.md#cleanup). Nothing runs automatically; `cleanup-preview` is started by hand.
+// (docs/preview.md#cleanup). Started by the Preview cleanup workflow, automatically when a pull
+// request closes, or by hand.
 //
 // A resource is removed only if it is recorded in the track's preview state, carries the track's
 // tag and is private or carries the track's preview name (queries), or belongs to such a query
@@ -18,6 +19,8 @@ export type CleanupItem = {
   id: number;
   action: "archive" | "delete" | "remove" | "forget" | "keep";
   reason: string;
+  /** Visualizations: the query they belong to. */
+  queryId?: number;
 };
 
 export type CleanupPlan = { track: string; items: CleanupItem[]; blockers: string[]; notes: string[] };
@@ -98,7 +101,7 @@ export async function planCleanup(
       continue;
     }
     vizCandidates.add(t.id);
-    items.push({ resource: "visualization", key, id: t.id, action: "delete", reason: `on preview query ${v.query_id}` });
+    items.push({ resource: "visualization", key, id: t.id, action: "delete", reason: `on preview query ${v.query_id}`, queryId: v.query_id });
   }
 
   // Dashboards
@@ -161,10 +164,13 @@ const isArchivedPreviewSlug = (slug: string) => slug.startsWith("archived-") && 
 // Applies a plan without blockers: dashboards first (so they no longer show the visualizations),
 // then visualizations, then queries. Returns the emptied preview state.
 //
-// Dune sometimes refuses to delete a visualization (HTTP 5xx). Such a visualization is left in
-// place: it belongs to a private preview query that is archived next, so nothing shows it, and the
-// run lists it. The queries are archived regardless, so a refused delete never leaves a track
-// half cleaned up.
+// Dune sometimes refuses to delete a visualization: HTTP 5xx, or 409 while a dashboard still shows
+// it. Such a visualization is left in place and listed, and the run goes on, so a refused delete
+// never leaves a track half cleaned up:
+// - still on one of the track's own dashboards (Dune kept widgets the emptying should have
+//   removed; that dashboard is private and archived): its query is archived as usual;
+// - on a dashboard outside the track (added by hand; dashboards cannot be listed, so the plan
+//   cannot see this): its query is kept too, so that dashboard keeps working.
 export async function applyCleanup(
   p: CleanupPlan,
   client: DuneClient,
@@ -172,6 +178,8 @@ export async function applyCleanup(
 ): Promise<{ state: State; manual: string[] }> {
   if (p.blockers.length) throw new Error("refusing to clean up: the plan has blockers");
   const manual: string[] = [];
+  // Visualizations Dune still shows on the track's own dashboards after emptying them.
+  const onOwnDashboards = new Map<number, string>();
   for (const i of p.items.filter((x) => x.resource === "dashboard" && x.action === "remove")) {
     await client.updateDashboard(i.id, {
       name: `${ARCHIVED}Safenet preview ${p.track}`,
@@ -179,6 +187,11 @@ export async function applyCleanup(
       visualization_widgets: [],
       text_widgets: [],
     });
+    const left = (await client.getDashboard(i.id))?.visualization_widgets ?? [];
+    if (left.length) {
+      log(`Dune kept ${left.length} visualizations on dashboard ${i.key} (${i.id}) after emptying it`);
+      for (const w of left) onOwnDashboards.set(w.visualization_id, i.key);
+    }
     if (await client.archiveDashboard(i.id)) log(`archived dashboard ${i.key} (${i.id})`);
     else {
       log(`emptied dashboard ${i.key} (${i.id}); the API cannot archive it`);
@@ -189,24 +202,42 @@ export async function applyCleanup(
     }
   }
   const kept: CleanupItem[] = [];
+  const inUse: CleanupItem[] = [];
+  const keptQueries = new Set<number>();
   for (const i of p.items.filter((x) => x.resource === "visualization" && x.action === "delete")) {
     try {
       await client.deleteVisualization(i.id);
       log(`deleted visualization ${i.key} (${i.id})`);
     } catch (e) {
-      if (!(e instanceof DuneApiError && e.status >= 500)) throw e;
+      if (!(e instanceof DuneApiError && (e.status >= 500 || e.status === 409))) throw e;
+      if (e.status === 409 && !onOwnDashboards.has(i.id)) {
+        inUse.push(i);
+        if (i.queryId !== undefined) keptQueries.add(i.queryId);
+        log(`Dune refused to delete visualization ${i.key} (${i.id}): a dashboard outside this track shows it; it and its query are kept`);
+        continue;
+      }
       kept.push(i);
       log(`Dune refused to delete visualization ${i.key} (${i.id}): ${e.message}; it stays on its archived query`);
     }
   }
   for (const i of p.items.filter((x) => x.resource === "query" && x.action === "archive")) {
+    if (keptQueries.has(i.id)) {
+      log(`kept query ${i.key} (${i.id}): a visualization of it is shown outside this track`);
+      continue;
+    }
     await client.archiveQuery(i.id);
     log(`archived query ${i.key} (${i.id})`);
   }
   if (kept.length)
     manual.push(
-      `Dune refused to delete ${kept.length} visualizations (${kept.map((i) => i.id).join(", ")}). They remain on their archived, ` +
-        "private preview queries and are shown nowhere; nothing needs to be done unless you want them gone (delete them in the Dune UI).",
+      `Dune refused to delete ${kept.length} visualizations (${kept.map((i) => i.id).join(", ")}). They remain on their archived ` +
+        "preview queries and are shown on no public dashboard; nothing needs to be done unless you want them gone (delete them in the Dune UI).",
+    );
+  if (inUse.length)
+    manual.push(
+      `${inUse.length} preview visualizations (${inUse.map((i) => i.id).join(", ")}) are shown on a dashboard outside this track, ` +
+        "so they and their queries were kept. Find that dashboard in Dune (open each visualization's query, then its dashboards), " +
+        "replace the preview visualization there with the production one, then delete the preview query in the Dune UI.",
     );
   return { state: emptyState(), manual };
 }

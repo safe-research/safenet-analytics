@@ -96,6 +96,36 @@ describe("preview cleanup", () => {
     assert.ok(again.items.filter((i) => i.resource === "query").every((i) => i.action === "forget"));
   });
 
+  test("visualizations Dune keeps on the track's own dashboards after emptying them do not stop the cleanup", async () => {
+    // Dune refuses to delete a visualization a dashboard still shows (409). If the emptying PATCH
+    // left the widgets in place, the track's own private dashboards are what still show them.
+    fake.emptyWidgetArraysIgnored = true;
+    const vizIds = Object.values(preview.visualizations).map((t) => t.id);
+    const lines: string[] = [];
+    const p = await planCleanup(settings.track, preview, production, fake.client(), options);
+    const { manual } = await applyCleanup(p, fake.client(), (l) => lines.push(l));
+    assert.ok(lines.some((l) => /^Dune kept \d+ visualizations on dashboard/.test(l)), lines.join("\n"));
+    for (const t of Object.values(preview.queries)) assert.equal(fake.queries.get(t.id)!.is_archived, true);
+    for (const t of Object.values(preview.dashboards)) assert.equal(fake.dashboards.get(t.id)!.is_private, true);
+    assert.ok(manual.some((m) => m.startsWith(`Dune refused to delete ${vizIds.length} visualizations`)), manual.join("\n"));
+  });
+
+  test("a preview visualization shown on a dashboard outside the track is kept, with its query", async () => {
+    const [vizKey, viz] = Object.entries(preview.visualizations)[0];
+    const queryId = fake.visualizations.get(viz.id)!.query_id;
+    const other = fake.seedDashboard({ name: "Someone's dashboard", slug: "someones-dashboard", vizIds: [viz.id] });
+    const p = await planCleanup(settings.track, preview, production, fake.client(), options);
+    assert.deepEqual(p.blockers, []);
+    const { manual } = await applyCleanup(p, fake.client(), quiet);
+    assert.ok(fake.visualizations.has(viz.id), vizKey);
+    assert.equal(fake.queries.get(queryId)!.is_archived, false);
+    assert.deepEqual(fake.dashboards.get(other.dashboard_id)!.visualization_widgets.map((w) => w.visualization_id), [viz.id]);
+    // Everything else of the track is removed.
+    for (const [key, t] of Object.entries(preview.visualizations)) if (key !== vizKey) assert.ok(!fake.visualizations.has(t.id), key);
+    for (const t of Object.values(preview.queries)) if (t.id !== queryId) assert.equal(fake.queries.get(t.id)!.is_archived, true);
+    assert.ok(manual.some((m) => m.includes(`(${viz.id}) are shown on a dashboard outside this track`)), manual.join("\n"));
+  });
+
   test("a dashboard Dune archived as archived-<slug> by an earlier cleanup is left alone", async () => {
     // As safenet-preview-sentinels: emptied and archived, then the cleanup stopped. Dune renamed the
     // slug on archiving; the name no longer starts with [Archived].
