@@ -1,0 +1,796 @@
+{
+  "dashboards": {},
+  "protected": {
+    "safe/safenet-beta": {
+      "checked_at": "2026-12-10T15:44:52.575Z",
+      "dashboard_id": 206254,
+      "fingerprint": "c8c83283706867c5",
+      "query_ids": [
+        6766099,
+        6766101,
+        6766102,
+        6766104,
+        6766105,
+        6766182,
+        6939635,
+        6939866,
+        6939942,
+        8122056,
+        8204106
+      ],
+      "visualization_ids": [
+        10634367,
+        10634368,
+        10634369,
+        10634372,
+        10634373,
+        10634376,
+        10634377,
+        10634538,
+        10847140,
+        10847372,
+        10847380,
+        10847383,
+        10847486,
+        10847490,
+        12111148,
+        12196771
+      ]
+    }
+  },
+  "queries": {
+    "arbitration_daily": {
+      "desired": "3e51283eada02506",
+      "id": 9282476,
+      "remote": "3e51283eada02506"
+    },
+    "arbitration_resolution": {
+      "desired": "6cbbb2d6369cef45",
+      "id": 9282477,
+      "remote": "6cbbb2d6369cef45"
+    },
+    "arbitration_windows": {
+      "desired": "41948fd3fb984981",
+      "id": 9282478,
+      "remote": "41948fd3fb984981"
+    },
+    "fee_allocation": {
+      "desired": "eb3408d84c73bb0b",
+      "id": 9282484,
+      "remote": "eb3408d84c73bb0b"
+    },
+    "fee_config": {
+      "desired": "fe153cfe3a90814b",
+      "id": 9282485,
+      "remote": "fe153cfe3a90814b"
+    },
+    "fee_revenue_daily": {
+      "desired": "095606a6dc28e35c",
+      "id": 9282486,
+      "remote": "095606a6dc28e35c"
+    },
+    "guard_adoption": {
+      "desired": "9b6460ef943090bd",
+      "id": 9282489,
+      "remote": "9b6460ef943090bd"
+    },
+    "latest_requests": {
+      "desired": "e0e16f70dfdad260",
+      "id": 9282490,
+      "remote": "e0e16f70dfdad260"
+    },
+    "network_breakdown": {
+      "desired": "e6310b5a5c30a88d",
+      "id": 9282491,
+      "remote": "e6310b5a5c30a88d"
+    },
+    "network_summary": {
+      "desired": "518a9b309a4706f4",
+      "id": 9282492,
+      "remote": "518a9b309a4706f4"
+    },
+    "results_daily": {
+      "desired": "8c07bb50601a1b24",
+      "id": 9282493,
+      "remote": "8c07bb50601a1b24"
+    },
+    "safenet_events": {
+      "desired": "4a3648f0e1aec6e2",
+      "id": 9282473,
+      "remote": "4a3648f0e1aec6e2"
+    },
+    "safenet_fee_flows": {
+      "desired": "374a1106e63b3b15",
+      "id": 9282479,
+      "remote": "374a1106e63b3b15"
+    },
+    "safenet_guard_status": {
+      "desired": "8c6f12f94e40404b",
+      "id": 9282488,
+      "remote": "8c6f12f94e40404b"
+    },
+    "safenet_guards": {
+      "desired": "7e9b822a538f2dfd",
+      "id": 9282487,
+      "remote": "7e9b822a538f2dfd"
+    },
+    "safenet_known_traffic": {
+      "desired": "24b59ba8e758402a",
+      "id": 9282474,
+      "remote": "24b59ba8e758402a"
+    },
+    "safenet_participant_labels": {
+      "desired": "88ea29b198f74c25",
+      "id": 9282481,
+      "remote": "88ea29b198f74c25"
+    },
+    "safenet_requests": {
+      "desired": "450666ee7e7d83da",
+      "id": 9282475,
+      "remote": "450666ee7e7d83da"
+    },
+    "safenet_reward_breakdown": {
+      "desired": "eed440a95be46da9",
+      "id": 9282494,
+      "remote": "eed440a95be46da9"
+    },
+    "safenet_reward_events": {
+      "desired": "d612dd6adce14c95",
+      "id": 9282495,
+      "remote": "d612dd6adce14c95"
+    },
+    "safenet_sentinel_failed_calls": {
+      "desired": "70e580aded0612ff",
+      "id": 9282480,
+      "remote": "70e580aded0612ff"
+    },
+    "safenet_sentinel_responses": {
+      "desired": "10971c7d6a3e4880",
+      "id": 9282483,
+      "remote": "10971c7d6a3e4880"
+    },
+    "safenet_sentinel_rewards": {
+      "desired": "9c35aea34fbfe745",
+      "id": 9282496,
+      "remote": "9c35aea34fbfe745"
+    },
+    "safenet_sentinel_terms": {
+      "desired": "e967c31b1feff765",
+      "id": 9282482,
+      "remote": "e967c31b1feff765"
+    },
+    "safenet_sentinel_texts": {
+      "desired": "f8225a5aa885d964",
+      "id": 9282497,
+      "remote": "f8225a5aa885d964"
+    },
+    "safenet_sentinel_wallet_transfers": {
+      "desired": "304ac32bac79b8b2",
+      "id": 9282498,
+      "remote": "304ac32bac79b8b2"
+    },
+    "safenet_validator_rewards": {
+      "desired": "f63fdb59b6f22c2c",
+      "id": 9282499,
+      "remote": "f63fdb59b6f22c2c"
+    },
+    "sentinel_apr": {
+      "desired": "99a83db4932c8950",
+      "id": 9282500,
+      "remote": "99a83db4932c8950"
+    },
+    "sentinel_bonds": {
+      "desired": "b6f574b37d03c3db",
+      "id": 9282501,
+      "remote": "b6f574b37d03c3db"
+    },
+    "sentinel_coverage": {
+      "desired": "de39ab36e5f7e022",
+      "id": 9282502,
+      "remote": "de39ab36e5f7e022"
+    },
+    "sentinel_disputes": {
+      "desired": "3b585f8d4753061d",
+      "id": 9282503,
+      "remote": "3b585f8d4753061d"
+    },
+    "sentinel_earnings": {
+      "desired": "38a52b1cb642569b",
+      "id": 9282504,
+      "remote": "38a52b1cb642569b"
+    },
+    "sentinel_earnings_daily": {
+      "desired": "2f6905a5ceff0c3d",
+      "id": 9282505,
+      "remote": "2f6905a5ceff0c3d"
+    },
+    "sentinel_overview": {
+      "desired": "632183d2d01ed3c0",
+      "id": 9282506,
+      "remote": "632183d2d01ed3c0"
+    },
+    "sentinel_participation_daily": {
+      "desired": "86fa3441b33c3224",
+      "id": 9282507,
+      "remote": "86fa3441b33c3224"
+    },
+    "sentinel_verdicts": {
+      "desired": "15d16516e85bc18d",
+      "id": 9282508,
+      "remote": "15d16516e85bc18d"
+    },
+    "sentinel_windows": {
+      "desired": "090203965853358a",
+      "id": 9282509,
+      "remote": "090203965853358a"
+    },
+    "staking_by_validator": {
+      "desired": "dcc160af0ed3854a",
+      "id": 9282514,
+      "remote": "dcc160af0ed3854a"
+    },
+    "staking_daily": {
+      "desired": "abc29e0d17d8a3d8",
+      "id": 9282515,
+      "remote": "abc29e0d17d8a3d8"
+    },
+    "staking_events": {
+      "desired": "ac067d40e8e2c9da",
+      "id": 9282510,
+      "remote": "ac067d40e8e2c9da"
+    },
+    "staking_flow_summary": {
+      "desired": "a496ed183a1da812",
+      "id": 9282516,
+      "remote": "a496ed183a1da812"
+    },
+    "staking_overview": {
+      "desired": "c2e4746563979e7f",
+      "id": 9282518,
+      "remote": "c2e4746563979e7f"
+    },
+    "staking_period_stake": {
+      "desired": "2303636e688bf73a",
+      "id": 9282521,
+      "remote": "2303636e688bf73a"
+    },
+    "staking_period_validators": {
+      "desired": "3816726f660e22b0",
+      "id": 9282526,
+      "remote": "3816726f660e22b0"
+    },
+    "staking_positions": {
+      "desired": "fc5c7c35793bd752",
+      "id": 9282512,
+      "remote": "fc5c7c35793bd752"
+    },
+    "staking_rewards_apr": {
+      "desired": "0e27658d319a8207",
+      "id": 9282527,
+      "remote": "0e27658d319a8207"
+    },
+    "staking_rewards_apr_by_validator": {
+      "desired": "58071c0c68802f51",
+      "id": 9282528,
+      "remote": "58071c0c68802f51"
+    },
+    "staking_validator_stakers": {
+      "desired": "0d9119f48f8c13cc",
+      "id": 9282511,
+      "remote": "0d9119f48f8c13cc"
+    },
+    "staking_validators": {
+      "desired": "d0305a00f62abc1f",
+      "id": 9282513,
+      "remote": "d0305a00f62abc1f"
+    },
+    "staking_withdrawals": {
+      "desired": "8a0f3bc01af62d13",
+      "id": 9282517,
+      "remote": "8a0f3bc01af62d13"
+    },
+    "staking_withdrawals_outstanding": {
+      "desired": "c036ab428b361d1e",
+      "id": 9282529,
+      "remote": "c036ab428b361d1e"
+    },
+    "transaction_checks_daily": {
+      "desired": "249cd05756a4f973",
+      "id": 9282530,
+      "remote": "249cd05756a4f973"
+    },
+    "validator_beta_participation": {
+      "desired": "c9ee63605f2757ef",
+      "id": 9282522,
+      "remote": "c9ee63605f2757ef"
+    },
+    "validator_ceremonies": {
+      "desired": "936eb6727bca0122",
+      "id": 9282525,
+      "remote": "936eb6727bca0122"
+    },
+    "validator_epochs": {
+      "desired": "c658ba0e1c46d415",
+      "id": 9282523,
+      "remote": "c658ba0e1c46d415"
+    },
+    "validator_membership": {
+      "desired": "cab0f889b3bf0d85",
+      "id": 9282524,
+      "remote": "cab0f889b3bf0d85"
+    },
+    "validator_overview": {
+      "desired": "7ecb9ee139eda010",
+      "id": 9282531,
+      "remote": "7ecb9ee139eda010"
+    },
+    "validator_participation_daily": {
+      "desired": "43d76d300afa379c",
+      "id": 9282532,
+      "remote": "43d76d300afa379c"
+    },
+    "validator_participation_windows": {
+      "desired": "8dc0444ab8192ccf",
+      "id": 9282533,
+      "remote": "8dc0444ab8192ccf"
+    },
+    "validator_rewards_by_staker": {
+      "desired": "e281ccd8c4d586bc",
+      "id": 9282534,
+      "remote": "e281ccd8c4d586bc"
+    },
+    "validator_rewards_periods": {
+      "desired": "69e945fc6b955f22",
+      "id": 9282535,
+      "remote": "69e945fc6b955f22"
+    },
+    "validator_stake_daily": {
+      "desired": "e8de4a9f7798b9a6",
+      "id": 9282536,
+      "remote": "e8de4a9f7798b9a6"
+    },
+    "validator_stake_split_daily": {
+      "desired": "6ed12cf89457f555",
+      "id": 9282537,
+      "remote": "6ed12cf89457f555"
+    },
+    "validator_stake_status": {
+      "desired": "126037780435e7d7",
+      "id": 9282538,
+      "remote": "126037780435e7d7"
+    },
+    "validator_staker_history": {
+      "desired": "281623d1ee0f9719",
+      "id": 9282520,
+      "remote": "281623d1ee0f9719"
+    },
+    "validator_withdrawal_exposure": {
+      "desired": "e0d51f66c3e49c4a",
+      "id": 9282539,
+      "remote": "e0d51f66c3e49c4a"
+    }
+  },
+  "version": 1,
+  "visualizations": {
+    "arbitration_daily/chart": {
+      "desired": "57d63409cfe794d3",
+      "id": 13341323,
+      "query_id": 9282476,
+      "remote": "57d63409cfe794d3"
+    },
+    "arbitration_resolution/oldest_open": {
+      "desired": "f58b975b646b293c",
+      "id": 13341326,
+      "query_id": 9282477,
+      "remote": "f58b975b646b293c"
+    },
+    "arbitration_resolution/open": {
+      "desired": "71a1b7859b3c0d02",
+      "id": 13341325,
+      "query_id": 9282477,
+      "remote": "71a1b7859b3c0d02"
+    },
+    "arbitration_resolution/table": {
+      "desired": "561d29fa47967211",
+      "id": 13341324,
+      "query_id": 9282477,
+      "remote": "561d29fa47967211"
+    },
+    "arbitration_windows/rate_30d": {
+      "desired": "8a65f97e13afaeef",
+      "id": 13341328,
+      "query_id": 9282478,
+      "remote": "8a65f97e13afaeef"
+    },
+    "arbitration_windows/table": {
+      "desired": "b42df6ae4f959a26",
+      "id": 13341327,
+      "query_id": 9282478,
+      "remote": "b42df6ae4f959a26"
+    },
+    "fee_allocation/table": {
+      "desired": "0af63050f1695b24",
+      "id": 13341329,
+      "query_id": 9282484,
+      "remote": "0af63050f1695b24"
+    },
+    "fee_config/table": {
+      "desired": "e4cde42d1cad3254",
+      "id": 13341330,
+      "query_id": 9282485,
+      "remote": "e4cde42d1cad3254"
+    },
+    "fee_revenue_daily/cumulative": {
+      "desired": "2eca8d9080a5e279",
+      "id": 13341332,
+      "query_id": 9282486,
+      "remote": "2eca8d9080a5e279"
+    },
+    "fee_revenue_daily/daily": {
+      "desired": "823008fcde1b6f5b",
+      "id": 13341331,
+      "query_id": 9282486,
+      "remote": "823008fcde1b6f5b"
+    },
+    "guard_adoption/counter": {
+      "desired": "461394a3ff7c98d5",
+      "id": 13341333,
+      "query_id": 9282489,
+      "remote": "461394a3ff7c98d5"
+    },
+    "guard_adoption/table": {
+      "desired": "a60e0637e1f9ef6d",
+      "id": 13341334,
+      "query_id": 9282489,
+      "remote": "a60e0637e1f9ef6d"
+    },
+    "latest_requests/table": {
+      "desired": "2880e93d5b9fb932",
+      "id": 13341335,
+      "query_id": 9282490,
+      "remote": "2880e93d5b9fb932"
+    },
+    "network_breakdown/bars": {
+      "desired": "e8957e0c54bdb652",
+      "id": 13341336,
+      "query_id": 9282491,
+      "remote": "e8957e0c54bdb652"
+    },
+    "network_breakdown/table": {
+      "desired": "f641c75d3eff5ce7",
+      "id": 13341337,
+      "query_id": 9282491,
+      "remote": "f641c75d3eff5ce7"
+    },
+    "network_summary/attestations": {
+      "desired": "84150bcffd6a550e",
+      "id": 13341342,
+      "query_id": 9282492,
+      "remote": "84150bcffd6a550e"
+    },
+    "network_summary/completed_results": {
+      "desired": "aa4210981a1d684f",
+      "id": 13341340,
+      "query_id": 9282492,
+      "remote": "aa4210981a1d684f"
+    },
+    "network_summary/freshness": {
+      "desired": "b02f583091b022e5",
+      "id": 13341339,
+      "query_id": 9282492,
+      "remote": "b02f583091b022e5"
+    },
+    "network_summary/gross_fees": {
+      "desired": "596e6e81c18b31ba",
+      "id": 13341344,
+      "query_id": 9282492,
+      "remote": "596e6e81c18b31ba"
+    },
+    "network_summary/safes_checked": {
+      "desired": "ec1a20b097987e9c",
+      "id": 13341343,
+      "query_id": 9282492,
+      "remote": "ec1a20b097987e9c"
+    },
+    "network_summary/windows": {
+      "desired": "54d2756e23b8e324",
+      "id": 13341338,
+      "query_id": 9282492,
+      "remote": "54d2756e23b8e324"
+    },
+    "results_daily/stacked": {
+      "desired": "fa6303680c0a59f5",
+      "id": 13341346,
+      "query_id": 9282493,
+      "remote": "fa6303680c0a59f5"
+    },
+    "results_daily/table": {
+      "desired": "830845564058ee69",
+      "id": 13341347,
+      "query_id": 9282493,
+      "remote": "830845564058ee69"
+    },
+    "sentinel_apr/bars": {
+      "desired": "a9e620a7da8120ad",
+      "id": 13341348,
+      "query_id": 9282500,
+      "remote": "a9e620a7da8120ad"
+    },
+    "sentinel_apr/bars_locked": {
+      "desired": "6d3ce0dae4f28837",
+      "id": 13341349,
+      "query_id": 9282500,
+      "remote": "6d3ce0dae4f28837"
+    },
+    "sentinel_apr/table": {
+      "desired": "6c2b81cc579af1f8",
+      "id": 13341350,
+      "query_id": 9282500,
+      "remote": "6c2b81cc579af1f8"
+    },
+    "sentinel_bonds/table": {
+      "desired": "956f9948e8b688a3",
+      "id": 13341351,
+      "query_id": 9282501,
+      "remote": "956f9948e8b688a3"
+    },
+    "sentinel_coverage/bars": {
+      "desired": "c7e00db82577427b",
+      "id": 13341352,
+      "query_id": 9282502,
+      "remote": "c7e00db82577427b"
+    },
+    "sentinel_coverage/table": {
+      "desired": "693f1366d55ff2ae",
+      "id": 13341353,
+      "query_id": 9282502,
+      "remote": "693f1366d55ff2ae"
+    },
+    "sentinel_disputes/durations": {
+      "desired": "17bca486bf1123f4",
+      "id": 13341355,
+      "query_id": 9282503,
+      "remote": "17bca486bf1123f4"
+    },
+    "sentinel_disputes/table": {
+      "desired": "5eb91c87b56e452d",
+      "id": 13341354,
+      "query_id": 9282503,
+      "remote": "5eb91c87b56e452d"
+    },
+    "sentinel_earnings/table": {
+      "desired": "59ec8260e1e9ef4a",
+      "id": 13341356,
+      "query_id": 9282504,
+      "remote": "59ec8260e1e9ef4a"
+    },
+    "sentinel_earnings_daily/bars": {
+      "desired": "1fee795eafeeeec3",
+      "id": 13341357,
+      "query_id": 9282505,
+      "remote": "1fee795eafeeeec3"
+    },
+    "sentinel_overview/freshness": {
+      "desired": "5c3d025b294a699f",
+      "id": 13341359,
+      "query_id": 9282506,
+      "remote": "5c3d025b294a699f"
+    },
+    "sentinel_overview/table": {
+      "desired": "b769063af4803980",
+      "id": 13341358,
+      "query_id": 9282506,
+      "remote": "b769063af4803980"
+    },
+    "sentinel_participation_daily/heatmap": {
+      "desired": "59e9326316a640d2",
+      "id": 13341360,
+      "query_id": 9282507,
+      "remote": "59e9326316a640d2"
+    },
+    "sentinel_verdicts/bars": {
+      "desired": "501bb38792de4010",
+      "id": 13341361,
+      "query_id": 9282508,
+      "remote": "501bb38792de4010"
+    },
+    "sentinel_verdicts/table": {
+      "desired": "2b11063884d5fa42",
+      "id": 13341362,
+      "query_id": 9282508,
+      "remote": "2b11063884d5fa42"
+    },
+    "sentinel_windows/table": {
+      "desired": "3d4f8765eb2e183e",
+      "id": 13341363,
+      "query_id": 9282509,
+      "remote": "3d4f8765eb2e183e"
+    },
+    "staking_by_validator/bars": {
+      "desired": "83f63f9902400374",
+      "id": 13341364,
+      "query_id": 9282514,
+      "remote": "83f63f9902400374"
+    },
+    "staking_by_validator/table": {
+      "desired": "70c6518c7dc3a56f",
+      "id": 13341365,
+      "query_id": 9282514,
+      "remote": "70c6518c7dc3a56f"
+    },
+    "staking_daily/active_stake": {
+      "desired": "085b47b8bb8befe0",
+      "id": 13341367,
+      "query_id": 9282515,
+      "remote": "085b47b8bb8befe0"
+    },
+    "staking_daily/flows": {
+      "desired": "4674d607ba7faa0f",
+      "id": 13341368,
+      "query_id": 9282515,
+      "remote": "4674d607ba7faa0f"
+    },
+    "staking_daily/net_flow": {
+      "desired": "e2f213a0fcb30ebe",
+      "id": 13341369,
+      "query_id": 9282515,
+      "remote": "e2f213a0fcb30ebe"
+    },
+    "staking_daily/requests": {
+      "desired": "6b52109332144486",
+      "id": 13341370,
+      "query_id": 9282515,
+      "remote": "6b52109332144486"
+    },
+    "staking_flow_summary/table": {
+      "desired": "c6907bea48033f68",
+      "id": 13341371,
+      "query_id": 9282516,
+      "remote": "c6907bea48033f68"
+    },
+    "staking_overview/active_stake": {
+      "desired": "8c39b3ac7ce8c01b",
+      "id": 13341372,
+      "query_id": 9282518,
+      "remote": "8c39b3ac7ce8c01b"
+    },
+    "staking_overview/claimable": {
+      "desired": "f5bc0b5300dc7e9d",
+      "id": 13341375,
+      "query_id": 9282518,
+      "remote": "f5bc0b5300dc7e9d"
+    },
+    "staking_overview/freshness": {
+      "desired": "45d3a7035457fd19",
+      "id": 13341376,
+      "query_id": 9282518,
+      "remote": "45d3a7035457fd19"
+    },
+    "staking_overview/outstanding": {
+      "desired": "e4e3a1971c45f040",
+      "id": 13341374,
+      "query_id": 9282518,
+      "remote": "e4e3a1971c45f040"
+    },
+    "staking_overview/stakers": {
+      "desired": "7935e14587e96c7c",
+      "id": 13341373,
+      "query_id": 9282518,
+      "remote": "7935e14587e96c7c"
+    },
+    "staking_rewards_apr/headline": {
+      "desired": "f6ec3e1093e03d82",
+      "id": 13341377,
+      "query_id": 9282527,
+      "remote": "f6ec3e1093e03d82"
+    },
+    "staking_rewards_apr/history": {
+      "desired": "6b6d67f753ac3978",
+      "id": 13341378,
+      "query_id": 9282527,
+      "remote": "6b6d67f753ac3978"
+    },
+    "staking_rewards_apr/table": {
+      "desired": "1a8e67579fdcb118",
+      "id": 13341379,
+      "query_id": 9282527,
+      "remote": "1a8e67579fdcb118"
+    },
+    "staking_rewards_apr_by_validator/bars": {
+      "desired": "90976c53121306e9",
+      "id": 13341380,
+      "query_id": 9282528,
+      "remote": "90976c53121306e9"
+    },
+    "staking_rewards_apr_by_validator/table": {
+      "desired": "fa85a5b0c466862a",
+      "id": 13341381,
+      "query_id": 9282528,
+      "remote": "fa85a5b0c466862a"
+    },
+    "staking_withdrawals_outstanding/table": {
+      "desired": "7c15cad834ccc72b",
+      "id": 13341382,
+      "query_id": 9282529,
+      "remote": "7c15cad834ccc72b"
+    },
+    "transaction_checks_daily/daily_chart": {
+      "desired": "6a5c3b7ef243d5ee",
+      "id": 13341383,
+      "query_id": 9282530,
+      "remote": "6a5c3b7ef243d5ee"
+    },
+    "transaction_checks_daily/total_requests": {
+      "desired": "304582789b70bee4",
+      "id": 13341384,
+      "query_id": 9282530,
+      "remote": "304582789b70bee4"
+    },
+    "validator_overview/freshness": {
+      "desired": "be39aaa932e3a50e",
+      "id": 13341386,
+      "query_id": 9282531,
+      "remote": "be39aaa932e3a50e"
+    },
+    "validator_overview/table": {
+      "desired": "3f0936bb9939514d",
+      "id": 13341385,
+      "query_id": 9282531,
+      "remote": "3f0936bb9939514d"
+    },
+    "validator_participation_daily/heatmap": {
+      "desired": "cfeb3a63772515ae",
+      "id": 13341387,
+      "query_id": 9282532,
+      "remote": "cfeb3a63772515ae"
+    },
+    "validator_participation_windows/table": {
+      "desired": "df9eec4b219198b5",
+      "id": 13341388,
+      "query_id": 9282533,
+      "remote": "df9eec4b219198b5"
+    },
+    "validator_rewards_by_staker/table": {
+      "desired": "d008dc947cc82b7a",
+      "id": 13341389,
+      "query_id": 9282534,
+      "remote": "d008dc947cc82b7a"
+    },
+    "validator_rewards_periods/bars": {
+      "desired": "8a37ac4093052b07",
+      "id": 13341390,
+      "query_id": 9282535,
+      "remote": "8a37ac4093052b07"
+    },
+    "validator_rewards_periods/table": {
+      "desired": "7419cf3bbd8d20f9",
+      "id": 13341391,
+      "query_id": 9282535,
+      "remote": "7419cf3bbd8d20f9"
+    },
+    "validator_stake_daily/area": {
+      "desired": "b625c41922a34c75",
+      "id": 13341392,
+      "query_id": 9282536,
+      "remote": "b625c41922a34c75"
+    },
+    "validator_stake_split_daily/area": {
+      "desired": "6cf6570de851f3a8",
+      "id": 13341393,
+      "query_id": 9282537,
+      "remote": "6cf6570de851f3a8"
+    },
+    "validator_stake_status/table": {
+      "desired": "d5f0debb154a2b94",
+      "id": 13341394,
+      "query_id": 9282538,
+      "remote": "d5f0debb154a2b94"
+    },
+    "validator_withdrawal_exposure/bars": {
+      "desired": "6d079fcbb91a8ee4",
+      "id": 13341395,
+      "query_id": 9282539,
+      "remote": "6d079fcbb91a8ee4"
+    }
+  }
+}
