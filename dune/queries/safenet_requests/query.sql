@@ -41,7 +41,7 @@ votes as (
     group by 1
 ),
 
--- Each request has at most one terminal outcome (checked by scripts/verify-network-revenue.ts).
+-- Each request has at most one terminal outcome.
 outcomes as (
     select request_id, event as verdict, source_event, block_time, tx_hash, tx_url, slashed
     from events

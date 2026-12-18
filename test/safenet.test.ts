@@ -141,7 +141,7 @@ test("Sentinel panel queries read the shared models, not their own decoding", as
   ]) {
     const q = await read(key);
     assert.ok(/\{\{query:safenet_sentinel_(responses|terms)\}\}/.test(q), `${key} does not read the Sentinel models`);
-    assert.ok(q.includes("through_block"), `${key} has no through_block for the verification`);
+    assert.ok(q.includes("through_block"), `${key} has no through_block`);
   }
 });
 

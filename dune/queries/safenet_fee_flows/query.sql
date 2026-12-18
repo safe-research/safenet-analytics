@@ -7,7 +7,7 @@
 --   refund_out    to the sponsor of a request that ended in the transaction without a verdict, or
 --                 after an arbitrated dispute (the contract emits no refund event)
 --   receiver_out  to the protocol funds receiver (DAO share, split remainder, slashes; no event)
---   unclassified  anything else; expected to be none (scripts/verify-network-revenue.ts)
+--   unclassified  anything else; expected to be none
 --
 -- USDC.e on Gnosis Chain: 0x2a22f9c3b484c3629090FeED35F17Ff8F88f76F0 (6 decimals); amounts are
 -- base units. Protocol funds receiver: 0x9D02bed59170cdE96782Ea9a9b17F9bCF4916127

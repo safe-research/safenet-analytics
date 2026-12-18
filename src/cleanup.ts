@@ -1,4 +1,4 @@
-// Removes a preview track's Dune resources after its work has been merged and verified
+// Removes a preview track's Dune resources after its work has been merged and deployed
 // (docs/preview.md#cleanup). Started by the Preview cleanup workflow, automatically when a pull
 // request closes, or by hand.
 //

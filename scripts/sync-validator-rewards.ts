@@ -45,7 +45,7 @@ import {
   type ValidatorRewardRoot,
   writeValidatorRewards,
 } from "../src/validator-rewards.ts";
-import { rpcClient, topicAddress } from "./lib/recount.ts";
+import { rpcClient, topicAddress } from "./lib/rpc.ts";
 import { deriveSplit } from "./lib/derive-split.ts";
 import { periodStake, type StakerSet } from "./lib/rewards-apr.ts";
 import { DEFAULT_ETH_RPC, fetchStakingEvents } from "./lib/staking.ts";

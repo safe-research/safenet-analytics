@@ -134,46 +134,6 @@ Since deployment one set applies: a 0.40 USDC.e fee, an 800 USDC.e bond, a 0% DA
 
 *Data as of* is the latest Gnosis Chain block time in Dune when the query ran. The section is as fresh as the daily refresh (05:17 UTC) plus Dune's ingestion delay. The current UTC day is partial.
 
-## Verification
-
-[`scripts/verify-network-revenue.ts`](../../scripts/verify-network-revenue.ts) recounts the section from Gnosis Chain RPC logs, using the same rules in TypeScript ([`scripts/lib/recount.ts`](../../scripts/lib/recount.ts), unit-tested in `test/recount.test.ts`).
-- **What it compares** with the latest Dune results, each at the block that result read (`through_block`):
-  - every time window;
-  - every network;
-  - every day and status of the result breakdown;
-  - every fee-allocation line.
-- **What it checks independently of Dune:**
-  - every oracle transfer is classified;
-  - fees recorded equal fees received, and claim events equal claim transfers;
-  - refunds and receiver payouts equal what is due;
-  - the oracle's on-chain USDC.e balance equals transfers in minus out, which equals its outstanding obligations: held fees, unclaimed rewards and unclaimed bonds.
-- **Where it runs:** after every preview deploy, with results in the pull request comment, and after every production refresh.
-- **Spot checks:** it lists a representative request for each lifecycle path, with Safenet explorer and Gnosisscan links, for comparison with [safenet-explorer.eth.limo](https://safenet-explorer.eth.limo/).
-
-Result up to Gnosis block 48947889 (2026-10-26), in [`verification/network_revenue.json`](../../verification/network_revenue.json):
-
-**Requests:** 263.
-
-| Status | Requests |
-| --- | --- |
-| Secure (unanimous) | 195 |
-| Insecure (unanimous) | 52 |
-| Disputed | 9 |
-| Timed out | 7 |
-
-**Fees (USDC.e):**
-
-| Line | Amount |
-| --- | --- |
-| Gross fees | 105.20, equal to the fees received |
-| Refunds | 6.00 (2.80 from fees, 3.20 from slashed bonds) |
-| Sentinel rewards accrued | 101.999975 |
-| Sentinel rewards claimed | 101.599976 |
-| Protocol funds receiver | 0.000025 (split remainders) |
-| Held for undecided requests | 0.40 |
-
-**Checks:** every fee check is 0 and no transfer is unclassified. The oracle's balance, 4800.799999 USDC.e, equals its obligations.
-
 ## Limitations and follow-ups
 
 - **No Aegis SafenetGuard address is documented,** so *Guard-enabled Safes* depends on on-chain discovery. If Safenet publishes the addresses, pin them in the repository as well.

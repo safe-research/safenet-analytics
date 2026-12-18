@@ -6,8 +6,8 @@
 -- Transfer(address indexed from, address indexed to, uint256 value) of USDC.e
 -- 0x2a22f9c3b484c3629090FeED35F17Ff8F88f76F0. Sentinels are every address in an Aegis
 -- SentinelScheduled event. Transfers are read from 2026-10-07, when the Sentinel Oracle was
--- deployed; scripts/verify-sentinels.ts checks that the resulting balances equal balanceOf on chain,
--- which holds only if no Sentinel held USDC.e before that date.
+-- deployed: the resulting balances equal balanceOf on chain only if no Sentinel held USDC.e
+-- before that date.
 --
 -- Transfers are capped at the last block of safenet_events (through_block), the block every other
 -- Sentinel figure ends at. safenet_events reads Dune's decoded tables, which can trail the raw logs

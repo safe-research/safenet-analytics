@@ -1,7 +1,7 @@
 -- Safenet Aegis: transaction fees actually collected per UTC day, last 30 days, in USDC.e,
 -- with the all-time cumulative total. Gross fees: the fee each request paid into the Sentinel Oracle
--- (the amount recorded in its NewRequest, equal to the USDC.e transfer in the same transaction;
--- scripts/verify-network-revenue.ts checks both). Refunds are shown separately on the day they
+-- (the amount recorded in its NewRequest, equal to the USDC.e transfer in the same transaction).
+-- Refunds are shown separately on the day they
 -- were paid and do not change gross fees. Includes every request, test traffic too.
 -- Not estimated from request counts; no USD values. docs/metrics/network-and-revenue.md#revenue.
 

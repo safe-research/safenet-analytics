@@ -251,9 +251,6 @@ async function runPreview(config: Config) {
     await summary(
       `### Preview executions\n\n${runs.map((r) => `- ${r.key} (${r.query_id}): ${r.action}${r.credits === undefined ? "" : `, ${r.credits} credits`}`).join("\n")}\n`,
     );
-    // Queries with preview results (executed now or before), for the workflow's verification steps.
-    const previewed = runs.filter((r) => r.action !== "same as production").map((r) => r.key);
-    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `previewed= ${previewed.join(" ")} \n`);
   } finally {
     await savePreview(ctx.statePath)(ctx.preview);
   }

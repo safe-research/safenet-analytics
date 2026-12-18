@@ -1,28 +1,10 @@
-// Independent recomputation of the realized staking APR (docs/metrics/staking.md#realized-apr), for
-// scripts/verify-rewards-apr.ts. It mirrors dune/queries/staking_period_stake,
-// staking_period_validators, staking_rewards_apr and staking_rewards_apr_by_validator in TypeScript,
-// from RPC logs, with exact integer stake-seconds.
+// Time-weighted stake per (staker, validator) over a reward period, for the commission-split
+// derivation (scripts/lib/derive-split.ts). It mirrors dune/queries/staking_period_stake in
+// TypeScript, from RPC logs, with exact integer stake-seconds.
 
 import type { StakingEvent } from "./staking.ts";
-import type { Ceremony } from "./validators.ts";
 
 export type Period = { from: number; to: number }; // unix seconds; [from, to)
-export const YEAR_SECONDS = 365 * 86400;
-
-// Aegis reward periods (two weeks from 2026-10-13 00:00 UTC) that have ended by `now`.
-export function completedPeriods(now: number): Period[] {
-  const out: Period[] = [];
-  for (let to = 1793059200; to <= now; to += 1209600) out.push({ from: to - 1209600, to });
-  return out;
-}
-
-// The 13 Beta reward periods: two weeks each from 2026-04-07 to 2026-10-06 (then the gap week).
-export function betaPeriods(): Period[] {
-  const out: Period[] = [];
-  for (let to = 1776729600; to <= 1791244800; to += 1209600) out.push({ from: to - 1209600, to });
-  return out;
-}
-export const isBeta = (p: Period) => p.to <= 1791244800;
 
 export type StakerSet = { validator: string; staker: string; time: number }; // Aegis ValidatorStakerSet
 
@@ -83,41 +65,6 @@ export function periodStake(events: StakingEvent[], period: Period, stakerSets: 
       }
     }
     if (all > 0n) out.set(k, { staker, validator, all, registered, self });
-  }
-  return out;
-}
-
-// The reward scripts' participation (src/data/attestations.ts): transaction ceremonies completed in
-// [from, to] whose attestation is at or before the settlement block; signed = recognised shares.
-export function rewardParticipation(ceremonies: Ceremony[], times: Map<number, number>, period: Period, settlementBlock: number) {
-  let transactions = 0;
-  const signed = new Map<string, number>();
-  for (const c of ceremonies) {
-    if (c.purpose !== "transaction" || c.completedBlock === null || c.attestedBlock === null) continue;
-    const t = times.get(c.completedBlock)!;
-    if (t < period.from || t > period.to || c.attestedBlock > settlementBlock) continue;
-    transactions++;
-    for (const [m, share] of c.shares) if (share) signed.set(m, (signed.get(m) ?? 0) + 1);
-  }
-  return { transactions, signed };
-}
-
-// Realized APR in percent: rewards (base units) over stake-seconds (base units × s), annualized with
-// 365 days. Equivalent to rewards / (stake-seconds / period) × 365 d / period × 100.
-export const apr = (rewards: bigint, stakeSeconds: bigint) =>
-  stakeSeconds > 0n ? (Number(rewards) * YEAR_SECONDS * 100) / Number(stakeSeconds) : null;
-
-export type ValidatorStake = { validator: string; all: bigint; registered: bigint; self: bigint; stakers: number };
-
-export function byValidator(pairs: Map<string, PairStake>): Map<string, ValidatorStake> {
-  const out = new Map<string, ValidatorStake>();
-  for (const p of pairs.values()) {
-    const v = out.get(p.validator) ?? { validator: p.validator, all: 0n, registered: 0n, self: 0n, stakers: 0 };
-    v.all += p.all;
-    v.registered += p.registered;
-    v.self += p.self;
-    if (p.registered > 0n) v.stakers++;
-    out.set(p.validator, v);
   }
   return out;
 }

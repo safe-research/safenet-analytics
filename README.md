@@ -26,8 +26,7 @@ dune/
   queries/<key>/query.yaml    query metadata, refresh schedule, charts
   state.json                  Dune IDs and fingerprints (written by the Deploy workflow)
 src/                          deployer (Dune API client, validation, plan/apply, refresh)
-scripts/                      on-chain verification of metrics
-verification/                 latest verification results
+scripts/                      rewards and participant sync, CI helpers
 docs/                         documentation
 ```
 
@@ -58,7 +57,7 @@ docs/                         documentation
 - [Previews](docs/preview.md): private preview per pull request, tracks, review, cleanup
 - [Deployment](docs/deployment.md): workflows, dry run, conflict detection, `--force`, query references
 - [Event decoding](docs/decoding.md): raw-log decoding and replacing it with decoded tables
-- [Refreshes](docs/refreshes.md): daily execution and on-chain verification
+- [Refreshes](docs/refreshes.md): daily execution and published rewards
 - [Restoring a previous configuration](docs/restoring.md)
 - [Dune API notes](docs/dune-api.md): supported operations and their limits
 
@@ -71,13 +70,9 @@ npm run validate                   # offline config checks
 npm run plan                       # dry run against Dune (needs DUNE_API_KEY)
 npm run deploy                     # deploy (normally done by CI)
 npm run refresh                    # execute daily queries
-npm run verify:transaction-checks  # recompute the first metric from Gnosis Chain logs
-npm run verify:network-revenue     # recount the Network & revenue section and check fees against USDC.e flows
 npm run sync:known-traffic         # regenerate the known operational/test Safes query
 npm run sync:participants          # refresh participant labels from safe-fndn/safenet-data
 npm run sync:sentinel-rewards      # refresh published SAFE allocations of Sentinels (safenet-data git for Beta, ENS → IPFS for Aegis)
-npm run verify:sentinels           # recount the Sentinels section from chain data (add -- --traces for reverted calls)
 npm run sync:validator-rewards     # refresh published staking rewards (Beta: safenet-data git; Aegis: ENS → IPFS) and derive the commission split
-npm run verify:rewards-apr         # check the realized APR against the published rewards, a stake replay and signing events
 npm run dune -- deploy --preview --sha <sha>   # preview deploy (normally done by CI)
 ```

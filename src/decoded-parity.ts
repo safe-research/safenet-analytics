@@ -6,8 +6,8 @@
 // the same contract and topic0, from the contract's deploy block to the latest block at least a
 // day old. A decoded table can replace raw logs only if both sides have the same logs and the
 // decoded table starts at the first raw log (Dune may backfill decoded tables gradually).
-// Whether the decoded columns carry the right values is checked by the preview reconciliations
-// of the pull request that switches a model.
+// Whether the decoded columns carry the right values is checked by comparing the preview results
+// of the pull request that switches a model with production's.
 
 import {
   AEGIS,

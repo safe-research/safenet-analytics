@@ -82,7 +82,7 @@ Each validator registers a **staker** on the Aegis Consensus on Gnosis Chain wit
 - **Self-stake** is that account's active stake on its own validator.
 - **Delegated stake** is everyone else's stake on that validator.
 
-Self-stake is never inferred from names or labels. If a validator has no registered staker, the split is unknown: the bar shows *No registered staker (split unknown)*, and the table leaves self-stake and delegated stake blank rather than 0. The relationship is the latest `ValidatorStakerSet` per validator, checked against `Consensus.getValidatorStaker` in the verification.
+Self-stake is never inferred from names or labels. If a validator has no registered staker, the split is unknown: the bar shows *No registered staker (split unknown)*, and the table leaves self-stake and delegated stake blank rather than 0. The relationship is the latest `ValidatorStakerSet` per validator.
 
 ### Validators and deregistered stake
 
@@ -119,7 +119,7 @@ APR (%) = stake rewards / time-weighted eligible stake × 365 days / period leng
 | **Stake rewards** | SAFE allocated in the period minus Sentinel grants. It is the change of the published `tokenTotal − sentinelTokenTotal` from the previous period's last root. It includes every validator's and delegator's staking reward and the commission, and KYC-withheld amounts, which are allocated but not yet claimable. The programme's `unpaidAmount` (rounding dust) is not allocated and not included. |
 | **Sentinel grants** | `sentinelAmount` in the published proofs. They are a subsidy for Sentinels, not a return on stake, and are excluded from every APR. They are shown in the table as *excluded*, so the totals add up to the published amounts. A Sentinel address that also stakes counts only its staking reward. |
 | **Time-weighted stake** | Σ balance × seconds held, ÷ period seconds, per (staker, validator), from every `StakeIncreased` and `WithdrawalInitiated` at its block time (`staking_period_stake`). The balance at the period start is carried in. A withdrawal request leaves at once, as in the contract. This is exact event-time weighting, not daily snapshots. |
-| **Eligible stake** | Time-weighted stake on validators that met the 75% reward participation threshold, counted only while the validator was registered in the Staking contract. It is the stake the rewards were paid on. Stakers the reward scripts exclude (sanctioned) would be removed. There are none so far, and the verification checks it. |
+| **Eligible stake** | Time-weighted stake on validators that met the 75% reward participation threshold, counted only while the validator was registered in the Staking contract. It is the stake the rewards were paid on. Stakers the reward scripts exclude (sanctioned) would be removed. There are none so far. |
 | **Reward participation** | The reward scripts' rate (`src/data/attestations.ts`). It counts recognised signature shares on transaction ceremonies completed in the period (both ends included) whose `TransactionAttested` is no later than the **settlement block** (the last Gnosis block at or before the period end, + 48). The denominator is all such ceremonies, member or not (`staking_period_validators`). |
 
 **Beta and Aegis.** Both programmes are in the same panels and are always told apart:
@@ -130,14 +130,12 @@ APR (%) = stake rewards / time-weighted eligible stake × 365 days / period leng
 The programmes had different budgets: Beta 4.5M SAFE over 13 periods (26 weeks), Aegis 5M over 52 weeks. Beta also ran on less stake. Their rates are therefore not a trend: Beta ran from 39% in its first period, on 23M SAFE of eligible stake, to about 12%; Aegis started at 8.89%.
 
 Differences in method for Beta:
-- **Participation** is recounted from Beta's own signing contracts (`validator_beta_participation`):
+- **Participation** is computed from Beta's own signing contracts (`validator_beta_participation`):
   - the Beta FROST coordinator (`0xae27…d7e4`, named by the Beta Consensus `getCoordinator()`);
   - the Beta Consensus `TransactionAttested`, which has its own signature.
 
   The rule is the Beta reward scripts' (e.g. `c04d176`): recognised shares on attested transaction ceremonies completed in the period, out of all of them. There was no settlement block yet.
 - **Self-stake** uses the Beta Consensus `ValidatorStakerSet`.
-
-Three independent routes agree for Beta. For 2026-07-14 – 07-28, participation was recounted from 528,371 coordinator logs over RPC: 65,741 attested ceremonies, every validator ≥ 75% (Core Contributors 79.1%). Beta's allocation formula, given that participation and the replayed stake, reproduces the reward split derived from the payouts to nine decimals for every validator. The verification compares Dune's participation-based eligibility with who the split paid in every Beta period.
 
 Three rates per period (`staking_rewards_apr`):
 
@@ -186,6 +184,8 @@ The published proofs give one amount per address, with no split into staking rew
    - A change of the rules (commission rate, threshold, beneficiary rule) therefore gives no split, never a wrong one.
    - A period that was verified and no longer derives fails the sync instead of losing its split.
    - A re-issue that changes a period's payouts is derived again.
+
+**Ethereum RPC.** The sync reads the Staking events from Ethereum logs. Most free public Ethereum endpoints refuse this: they require an archive token, limit `eth_getLogs` to 50–100 blocks, or both. The default is Tenderly's public gateway, which serves archive state and long log ranges. Set `ETHEREUM_RPC_URL` to use another endpoint. Blockscout's log API was tried and is not used, because it misses a deposit in block 25294792.
 
 **Beta periods too.** The 13 Beta periods (2026-04-07 to 2026-10-06) are derived the same way. Their inputs are:
 - the published payouts from the frozen safenet-data git history;
@@ -345,7 +345,7 @@ Generated by `npm run sync:validator-rewards` from `dune/data/validator-rewards.
 - **`kind_row = 'period'`**: one row per published Aegis period, summed over the per-address payouts: `payout_raw`, `stake_rewards_raw`, `sentinel_raw`, `kyc_withheld_raw`, `kyc_withheld_stake_raw`, `payout_addresses`, and `commission_raw` with `scripts_commit` if verified.
 - **`kind_row = 'validator'`**: one row per (period, validator) of a verified split: `avg_stake_raw`, `avg_self_stake_raw`, `signed`, `transactions`, `eligible`, `commission_charged`, `reward_raw`, `self_reward_raw`, `delegator_reward_raw`, `commission_raw`, `beneficiary`.
 
-The per-address payouts (`payouts` in the JSON, about 850 rows per period) are kept in the repository as reconciliation evidence and are not uploaded to Dune.
+The per-address payouts (`payouts` in the JSON, about 850 rows per period) are kept in the repository as evidence for the commission split and are not uploaded to Dune.
 
 ## Freshness and empty states
 
@@ -358,81 +358,10 @@ The per-address payouts (`payouts` in the JSON, about 850 rows per period) are k
 ## Sources
 
 - Contract source and semantics: `safe-research/safenet` `contracts/src/Staking.sol`, `contracts/src/Consensus.sol` (`setValidatorStaker`, `getValidatorStaker`) and `docs/configuration.md` §Staking, at `4ed5101`.
-- Decoded tables on Dune: `safe_ethereum.Staking_evt_StakeIncreased`, `_WithdrawalInitiated`, `_WithdrawalClaimed`, `_ValidatorUpdated`, `_WithdrawDelayChanged`, `_TokensRecovered`. The table names are confirmed by the Validate workflow's SQL check, and the coverage by the verification below.
+- Decoded tables on Dune: `safe_ethereum.Staking_evt_StakeIncreased`, `_WithdrawalInitiated`, `_WithdrawalClaimed`, `_ValidatorUpdated`, `_WithdrawDelayChanged`, `_TokensRecovered`. The table names are confirmed by the Validate workflow's SQL check.
 - Constants and topic0 values are in `src/safenet.ts` (`STAKING`, `VALIDATOR_STAKER_SET`, `AEGIS_START_TIME`). `test/safenet.test.ts` recomputes every topic0 and checks that the SQL uses these constants.
 - Names: `safe-fndn/safenet-data` `assets/validator-info.json`, via `safenet_participant_labels`.
 - The separately maintained [safe/safenet-staking](https://dune.com/safe/safenet-staking) dashboard was reference material only. Nothing in it is read or changed.
-
-## Validation
-
-`npm run verify:staking` (`scripts/verify-staking.ts`) checks the section without Dune, then against Dune when `DUNE_API_KEY` is set. It runs in every preview and in the daily *Refresh*.
-
-### Checks
-
-1. **Replay vs contract state at the same block.** It pins the latest block B and fetches every Staking log from the deploy block to B. It replays them with the contract's rules (`scripts/lib/staking.ts`) and compares at B:
-   - `totalStakedAmount`, `totalPendingWithdrawals`, the withdrawal count (`nextWithdrawalId − 1`) and `withdrawDelay`;
-   - `totalValidatorStakes` and `isValidator` for every validator;
-   - `stakes(staker, validator)` for every pair that ever staked, including pairs now at zero;
-   - `getPendingWithdrawals(staker)` for every staker with outstanding withdrawals: each entry's amount and `claimableAt`, which checks the claimable-date rule;
-   - the contract's SAFE `balanceOf` = staked + pending, as a sanity check only.
-2. **Registered stakers.** It compares every validator's `ValidatorStakerSet` from logs with `Consensus.getValidatorStaker`.
-3. **Dune vs replay**, with the replay truncated at the `through_block` Dune reports:
-   - the counters, including waiting and claimable at the execution time;
-   - every day of `staking_daily`: flows, levels and era;
-   - the all-time flow row;
-   - every outstanding withdrawal: ID, amount, earliest withdrawal, staker, validator and status, plus the sort order;
-   - stake by validator: total, status and self-stake, with the rows summing to the headline active stake;
-   - `inconsistent_withdrawals` = 0.
-
-   The 24 h, 7 d and 30 d windows depend on the exact execution time and are not compared.
-4. **Receipts.** It reads `eth_getTransactionReceipt` for representative transactions and checks the receipt holds the event with the same amount. The cases are the latest deposit, a waiting withdrawal, a claimable withdrawal, and a completed withdrawal (request and claim). It also reports the largest self-stake, with the registering Gnosis transaction and `stakes()` read at B, and the stake on deregistered validators.
-
-### RPC
-
-Most free public Ethereum endpoints refuse this check: they require an archive token, limit `eth_getLogs` to 50–100 blocks, or both. The default is Tenderly's public gateway, which serves archive state and long log ranges. Set `ETHEREUM_RPC_URL` to use another endpoint. Blockscout's log API was tried and is not used, because it misses a deposit in block 25294792.
-
-### Result on 2026-10-26, without Dune (`verification/staking.json`)
-
-At block 26278309, every contract check matched the replay exactly, in base units. Counts were 1399 deposits, 118 withdrawal requests, 97 claims, 8 validator updates and 1 delay change.
-
-| Check | Contract | Replay |
-| --- | --- | --- |
-| `totalStakedAmount` | 69,555,583.211255109215240029 SAFE | same |
-| `totalPendingWithdrawals` | 5,924,343.977566872354969673 SAFE | same |
-| withdrawals | 118 | 118 |
-| SAFE balance | 75,479,927.188821981570209702 | staked + pending |
-| `stakes()` pairs | 1073 pairs | 0 mismatches |
-| outstanding queue entries | 21 entries for 16 stakers, amount and `claimableAt` | 0 mismatches |
-| registered stakers | 7 validators | match `getValidatorStaker` |
-
-Stakers with active stake: 887. Outstanding withdrawals: 1,580,929.27 SAFE waiting and 4,343,414.71 SAFE claimable. The Dune comparison runs in the pull request's preview, and its result is in the preview comment.
-
-### Realized APR (`verification/rewards_apr.json`)
-
-`npm run verify:rewards-apr` (`scripts/verify-rewards-apr.ts`, `scripts/lib/rewards-apr.ts`) runs in every preview that executes the APR or reward queries, and in the daily *Refresh*. It is independent of Dune and of the reward scripts' run.
-
-1. **Published source.**
-   - The ENS contenthash history is replayed, every rewards DB is fetched as a CAR, and every block is verified against its CID.
-   - Proofs add up to `tokenTotal`. The distributor's `merkleRoot()` is the latest root, and every period root appears in `MerkelRootUpdated`.
-   - After a distribution, ENS and the distributor are ahead of the committed data until the `rewards-sync/*` pull request is merged. If ENS pins the distributor's root, that root is not among the recorded ones, and its `MerkelRootUpdated` is at most 7 days old, the first two checks are **warnings** (`warnings` in the report, an annotation on the run), not issues. After 7 days they are issues again (`scripts/lib/rewards-sync.ts`).
-   - The per-address payouts recomputed from IPFS equal the recorded ones.
-   - Budget identity: `tokenTotal − sentinelTokenTotal − Beta total + unpaid = 5M × elapsed / 52 weeks`.
-2. **Stake.** The Staking events are replayed from Ethereum logs and time-weighted per second, with registration and registered-staker intervals. Per validator, stake and self-stake must equal the reward scripts'.
-3. **Participation.** It is rebuilt from Consensus and FROSTCoordinator logs up to the settlement block, and must equal the scripts' signed / transactions and eligibility.
-4. **Rewards.**
-   - The allocation formula applied to the replayed stake and participation gives the recorded per-validator rewards.
-   - Every address's payout is re-derived from them and its replayed stake.
-   - Every staker with eligible stake is paid, and stakers only on ineligible validators are not.
-5. **Dune.** With `DUNE_API_KEY`, `staking_rewards_apr`, `staking_rewards_apr_by_validator` and `validator_rewards_periods` are compared with the replay.
-6. **Representative cases** with Etherscan links: a deposit and a withdrawal request during the period, a staker on an ineligible validator, the KYC-withheld Sentinel grants, the commission beneficiary, and an address that withdrew everything before the period.
-
-Result on 2026-11-05, without Dune: all 30 checks passed at Ethereum block 26348270 and Gnosis block 49121614.
-
-- The replay reproduces every validator's reward to **0 base units**.
-- All **844 staking payouts** are re-derived with a maximum difference of **0 base units**.
-- The split derived from the payouts reproduces all 893 addresses exactly and equals the reward scripts' own split (`8401845`, test fixture) for all 846 recipients.
-
-The Dune comparison runs in the pull request's preview comment.
 
 ## Limitations
 
@@ -440,11 +369,10 @@ The Dune comparison runs in the pull request's preview comment.
 - **No live membership.** Registration in the Staking contract and labels say nothing about the live validator set.
 - **Self-stake depends on the registered staker.** A validator that has not called `setValidatorStaker` gets no self-stake split; its stake shows as *No registered staker*.
 - **Fixed windows only.** No dashboard-wide date range, because the dashboard has no parameter widgets. The history charts are all time.
-- **Decoding lag.** If Dune's decoded tables lag behind `ethereum.blocks`, an event in that gap is missing from a result that reports a later `through_block`. The verification would show it as a mismatch.
+- **Decoding lag.** If Dune's decoded tables lag behind `ethereum.blocks`, an event in that gap is missing from a result that reports a later `through_block`.
 - **No USD values.**
 - **APR is realized, not projected.** It covers completed and published periods only. A period that has ended but whose rewards are not published shows its stake and *not yet published*, with no APR.
 - **Beta and Aegis are different programmes.** Their budgets differ, so the Beta rates are not a baseline for Aegis.
-- **Beta participation is checked against the payouts, not recounted in CI.** About 7 million Beta signing logs are too many to replay over public RPC on every run. CI checks that Dune's Beta eligibility matches who the derived split paid, and one period was recounted in full (above).
 - **Per-validator rewards and commission need a verified split.** The sync derives it ([Commission split](#commission-split)). If the published payouts cannot be reproduced, for example after a change of the reward rules, the period shows only the pool APR and the APR on all stake.
 - **Reward rules are restated in code.** The derivation uses the 5% commission, the 3.5M SAFE self-stake threshold and the beneficiary rule of the reward scripts. The exact-match check makes a wrong rule visible as *split not verified*, not as wrong numbers.
 - **Rewards are published on chain**, through the ENS contenthash of `rewards.safenet-gov.eth` and IPFS. [safenet-data](https://github.com/safe-fndn/safenet-data/tree/main/assets/rewards) was a mirror and is no longer updated after Beta. The sync needs an IPFS gateway that serves the content (`IPFS_GATEWAY_URL`; default Filebase, then Pinata). Every CAR is verified against its CID, so a gateway can withhold data but not alter it.

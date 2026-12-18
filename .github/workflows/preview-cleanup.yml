@@ -1,6 +1,6 @@
 name: Preview cleanup
 
-# Removes a preview track's Dune resources once its work is merged to main and verified in
+# Removes a preview track's Dune resources once its work is merged to main and deployed to
 # production (docs/preview.md#cleanup). Started by Preview auto-cleanup when a pull request is
 # closed, or by hand (a dry run is the default). Production and
 # protected (Beta) resources are never candidates, and the cleanup stops without changing
