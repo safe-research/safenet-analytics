@@ -102,9 +102,9 @@
       "remote": "ef73abce5ae38f0e"
     },
     "fee_revenue_daily": {
-      "desired": "bea4fd66b5abbb24",
+      "desired": "f752a34be526d573",
       "id": 9012051,
-      "remote": "bea4fd66b5abbb24"
+      "remote": "f752a34be526d573"
     },
     "guard_adoption": {
       "desired": "bdfc9726c3ca7f6a",
@@ -137,9 +137,9 @@
       "remote": "7f188d7457725fc8"
     },
     "safenet_fee_flows": {
-      "desired": "a98db11ec22f63a1",
+      "desired": "41db96d179703a33",
       "id": 9012046,
-      "remote": "a98db11ec22f63a1"
+      "remote": "41db96d179703a33"
     },
     "safenet_guard_status": {
       "desired": "0b8fcf08e6c8f340",
@@ -162,9 +162,9 @@
       "remote": "706baf4e0cd4aec5"
     },
     "safenet_requests": {
-      "desired": "8f20ed9f51363b6f",
+      "desired": "add733e31af5f518",
       "id": 9012048,
-      "remote": "8f20ed9f51363b6f"
+      "remote": "add733e31af5f518"
     },
     "safenet_reward_breakdown": {
       "desired": "83f43285547422c3",
@@ -202,9 +202,9 @@
       "remote": "c7831011f3d13b09"
     },
     "safenet_sentinel_wallet_transfers": {
-      "desired": "456116f5e6838a4d",
+      "desired": "4aec1a000f9cae0b",
       "id": 9013459,
-      "remote": "456116f5e6838a4d"
+      "remote": "4aec1a000f9cae0b"
     },
     "safenet_validator_rewards": {
       "desired": "a5f76d2f1929dc93",
