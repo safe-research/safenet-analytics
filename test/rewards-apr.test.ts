@@ -31,9 +31,8 @@ import {
   rewardBreakdownSql,
   type ValidatorRewardRoot,
 } from "../src/validator-rewards.ts";
-import { apr, byValidator, completedPeriods, periodStake, rewardParticipation } from "../scripts/lib/rewards-apr.ts";
+import { periodStake } from "../scripts/lib/rewards-apr.ts";
 import type { StakingEvent } from "../scripts/lib/staking.ts";
-import type { Ceremony } from "../scripts/lib/validators.ts";
 
 const read = (key: string) => readFile(`${DEFAULT_ROOT}/queries/${key}/query.sql`, "utf8");
 const meta = async (key: string) => parse(await readFile(`${DEFAULT_ROOT}/queries/${key}/query.yaml`, "utf8"));
@@ -275,7 +274,7 @@ test("APR attaches published rewards to the fixed period with the same start and
 });
 
 // ---------------------------------------------------------------------------------------------
-// Time-weighted stake, participation, APR
+// Time-weighted stake
 
 const ev = (event: StakingEvent["event"], time: number, x: Partial<StakingEvent> = {}): StakingEvent => ({
   event,
@@ -315,48 +314,6 @@ test("stake is weighted by the exact seconds held, carried in, while registered"
   const d = pairs.get(`${D}:${V}`)!;
   assert.deepEqual([d.all, d.registered, d.self], [4n * 800n, 4n * 600n, 0n]);
   assert.equal(pairs.has("0xz:0xw"), false, "zero stake in the period");
-  const v = byValidator(pairs).get(V)!;
-  assert.equal(v.registered, s.registered + d.registered);
-  assert.equal(v.stakers, 2);
-});
-
-test("reward participation counts attested transactions completed in the period, to the settlement block", () => {
-  const c = (sid: string, completedBlock: number, attestedBlock: number | null, purpose: Ceremony["purpose"], shares: [string, boolean][]): Ceremony => ({
-    sid,
-    groupId: "g",
-    epoch: 0,
-    initiatedBlock: 0,
-    completedBlock,
-    completedTx: null,
-    selectionRoot: "r",
-    purpose,
-    attestedBlock,
-    shares: new Map(shares.map(([m, s]) => [m, s ? "0xtx" : null])),
-    unrecognised: [],
-  });
-  const times = new Map([[1, 1000], [2, 1500], [3, 2000], [4, 2001]]);
-  const ceremonies = [
-    c("a", 1, 1, "transaction", [["x", true], ["y", false]]), // at the start: counts
-    c("b", 2, 2, "transaction", [["x", true], ["y", true]]),
-    c("c", 3, 9, "transaction", [["x", true]]), // at the end, attested after settlement: excluded
-    c("d", 3, 3, "epoch_rollover", [["x", true]]), // not a transaction
-    c("e", 4, 4, "transaction", [["x", true]]), // after the period
-    c("f", 3, null, "other", [["x", true]]),
-  ];
-  const r = rewardParticipation(ceremonies, times, { from: 1000, to: 2000 }, 8);
-  assert.equal(r.transactions, 2);
-  assert.equal(r.signed.get("x"), 2);
-  assert.equal(r.signed.get("y"), 1);
-});
-
-test("APR annualizes rewards over stake-seconds with 365 days, without compounding", () => {
-  // 192,307.69 SAFE on an average of 56,394,566.79 SAFE over two weeks: 8.89%
-  const rewards = 192307692307692307691807n;
-  const avg = 56394566789283150000000000n;
-  const a = apr(rewards, avg * 1209600n)!;
-  assert.ok(Math.abs(a - ((192307.692307692307691807 / 56394566.78928315) * (365 / 14) * 100)) < 1e-9);
-  assert.equal(apr(1n, 0n), null);
-  assert.deepEqual(completedPeriods(1793059200 + 1209600 - 1), [{ from: 1791849600, to: 1793059200 }]);
 });
 
 // ---------------------------------------------------------------------------------------------

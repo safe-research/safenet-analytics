@@ -7,8 +7,6 @@ The *Sentinels* section of [dune.com/safe/safenet](https://dune.com/safe/safenet
 - the Charter-chain population (`covered_chain`);
 - the fee split.
 
-The verification checks both sections against the same chain data.
-
 **Query size.** Dune inlines every query reference and CTE where it is used, so the Sentinel models read `safenet_events` once each: one aggregation per request, with each Sentinel's actions kept in arrays. They do not read `safenet_requests`, which reads it several times over. See [decoding.md](../decoding.md#the-decoding-query).
 
 | Model | One row per | Used for |
@@ -71,7 +69,7 @@ Membership comes only from the Sentinel Oracle's events (`SentinelMap.sol`):
 - **Removal.** `SentinelRemoved` takes effect immediately. A Sentinel removed before its activation block was never active.
 - **Re-adding.** A Sentinel can be re-added; each scheduling starts a new term.
 
-A request is **eligible** for a Sentinel if the Sentinel was a member during the request's commit window: `active_from_block ≤ commitDeadline`, and not removed at or before the proposal block. Joining or leaving therefore changes only the requests made while the Sentinel was a member, never earlier ones. A Sentinel that committed is always included, so rates cannot exceed 100%. The verification confirms that no Sentinel ever committed while not a member.
+A request is **eligible** for a Sentinel if the Sentinel was a member during the request's commit window: `active_from_block ≤ commitDeadline`, and not removed at or before the proposal block. Joining or leaving therefore changes only the requests made while the Sentinel was a member, never earlier ones. A Sentinel that committed is always included, so rates cannot exceed 100%.
 
 Names come from [`safe-fndn/safenet-data` `assets/sentinel-info.json`](https://github.com/safe-fndn/safenet-data/blob/main/assets/sentinel-info.json):
 - **Matching.** Addresses are matched in lowercase, and the source address is kept as published (`source_address`).
@@ -161,7 +159,7 @@ Shown together on their own dashboard, [safe/safenet-arbitration](https://dune.c
 
 A request **enters arbitration** with `DisputeTriggered(requestId, deadline)`:
 - **The freeze.** `SentinelOracle.finalize` emits it when the revealed votes include both an approval and a denial, and moves the request to `State.FROZEN`. Source: `contracts/src/SentinelOracle.sol` and `libraries/SentinelOracleRequests.sol` in `safe-research/safenet`, read at commit `c6ab855`. There is no separate freeze event: this is the freeze.
-- **The deadline.** `deadline` is the block after which anyone can call `timeoutArbitration`. In Aegis it is always the freeze block + 483,840 blocks, 28 days at 5-second blocks; the verification checks this.
+- **The deadline.** `deadline` is the block after which anyone can call `timeoutArbitration`. In Aegis it is always the freeze block + 483,840 blocks, 28 days at 5-second blocks.
 
 A frozen request leaves arbitration with exactly one terminal event:
 
@@ -188,7 +186,7 @@ A frozen request leaves arbitration with exactly one terminal event:
 - **Individual cases.** A scatter chart shows one point per ruled case, at its dispute time.
 - **Open arbitrations.** Frozen requests without an outcome, as of the latest execution. Out-of-scope and timed-out cases have ended and are not open. *Oldest open arbitration* is the hours since the oldest open case's freeze. It is blank when none is open.
 
-Linkage is by `request_id`. The verification recounts, from RPC logs, the disputes, the vote counts, each ruling and the slashed totals.
+Linkage is by `request_id`.
 
 ## Earnings
 
@@ -207,7 +205,7 @@ Per `SentinelOracleRequests.sol`, `calcFeeReward`:
 | Outstanding | accrued − claimed: claimable from the Sentinel Oracle |
 | Accrued 30d | accrued on requests decided in the last 30 days |
 
-The per-day chart shows accrued rewards on the day the request was decided. The per-Sentinel figures equal the *Sentinel fee rewards* rows of the Network & revenue fee allocation; the verification compares them.
+The per-day chart shows accrued rewards on the day the request was decided. The per-Sentinel figures equal the *Sentinel fee rewards* rows of the Network & revenue fee allocation.
 
 ### SAFE subsidies
 
@@ -234,7 +232,7 @@ There is no bond account in the Sentinel Oracle (`SentinelOracle.sol` `commit`, 
 
 | Column | Meaning | Source |
 | --- | --- | --- |
-| Available now | USDC.e in the Sentinel's own account on Gnosis Chain, which it can bond next | Sentinel USDC.e transfers since the oracle's deployment. The verification checks them against `balanceOf`, which also shows that no Sentinel held USDC.e before. |
+| Available now | USDC.e in the Sentinel's own account on Gnosis Chain, which it can bond next | Sentinel USDC.e transfers since the oracle's deployment. No Sentinel held USDC.e before. |
 | Locked now | bonds of unclaimed commitments still held by the oracle: bond minus any slash already taken | `Committed`, `Claimed` |
 | Posted, returned | all-time bonds in and `Claimed.bondReturn` | `Committed`, `Claimed` |
 | Slashed (claimed) | bond − `bondReturn` of claimed commitments: the slash as recorded by the claim | `Claimed` |
@@ -245,7 +243,7 @@ There is no bond account in the Sentinel Oracle (`SentinelOracle.sol` `commit`, 
 - a committed vote that was **never revealed**, if any other Sentinel revealed on the request. It is taken at `finalize` and transferred to the protocol funds receiver.
 - a **revealed vote on the losing side of a ruled dispute** (`DisputeResolved`). The slashed total is in the event, and it pays the sponsor's refund.
 
-There is no slash after a total timeout (nobody revealed), an out-of-scope dispute or an arbitration timeout, and none for winners or lone revealers. A disputed vote or a lost ruling alone is never taken as a slash: the panel shows slashes confirmed by the Sentinel's claim. Before the claim, it shows the slash the contract has already taken. The verification checks every claim against the rule, and every `DisputeResolved.slashed` against the sum of its losers' slashes.
+There is no slash after a total timeout (nobody revealed), an out-of-scope dispute or an arbitration timeout, and none for winners or lone revealers. A disputed vote or a lost ruling alone is never taken as a slash: the panel shows slashes confirmed by the Sentinel's claim. Before the claim, it shows the slash the contract has already taken.
 
 ## Realized APR
 
@@ -295,50 +293,11 @@ Six rates per (period, Sentinel): fee, SAFE and total return, each over **locked
 - Rewards distributor: Etherscan and Sourcify (*CumulativeMerkleDrop*, verified). Its address is also in the Sentinel engine's staking checker (`crates/sentinel-engine/src/checkers/staking.rs`).
 - Published rewards: `safe-fndn/safenet-data` `assets/rewards` (Beta) and the ENS `rewards.safenet-gov.eth` contenthash on IPFS (Aegis), and the format in `safe-fndn/safenet-staking-scripts`.
 
-## Verification
-
-[`scripts/verify-sentinels.ts`](../../scripts/verify-sentinels.ts) (`npm run verify:sentinels`) recounts the section from Gnosis Chain RPC logs with the same rules in TypeScript ([`scripts/lib/sentinels.ts`](../../scripts/lib/sentinels.ts), unit-tested in `test/sentinels.test.ts`).
-- **Comparison with Dune.** With `DUNE_API_KEY`, it compares every Dune result at that result's `through_block`, judging open windows at Dune's `as_of_block`:
-  - the overview, windows, per-day pivot, verdicts, coverage, disputes, earnings and bonds;
-  - the realized APR: per period and Sentinel, fees, slashes, locked and available time-weighted capital, recounted from logs by a different method from the SQL (Σ change × remaining seconds). The SAFE grant comes from the synced proofs, and the fee and total rates use the SAFE price as Dune read it. The rows must be exactly the expected (period, Sentinel) pairs, built the same way as the SQL's (grant recipients included). The completed periods come from the RPC time of the result's `through_block`, which `through_t` must equal, or, for an empty completed result, from every period that ended a day before the execution finished, so a missing period or an empty table fails. The local report lists the same recounted rows at the finalized head;
-  - the arbitration rates, per-day rates, resolution times and open arbitrations, judged at each query's own `computed_at`, and every dispute's proposal, freeze and outcome timestamps and durations;
-  - the arbitration panels with each other and with the dispute table: all-time arbitrations and states = dispute table rows on Charter chains, all time = sum of the days, ruled = resolution sample, awaiting = open arbitrations;
-  - the panels with each other over the same population (overview = verdict breakdown, overview = windows);
-  - the per-Sentinel fee rewards with the Network & revenue fee allocation.
-- **Independent checks:**
-  - every claim matches the slash rule;
-  - every ruled dispute's slashed total equals its losers' slashes;
-  - no Sentinel committed while not a member;
-  - Sentinel USDC.e transfers since deployment equal `balanceOf`;
-  - the distributor's current root is the latest published root, and `cumulativeClaimed` per Sentinel is read on Ethereum. A newer root that ENS pins and that was set on chain in the last 7 days, waiting for the `rewards-sync/*` pull request, is a warning, not an issue (`scripts/lib/rewards-sync.ts`);
-  - every dispute has one `DisputeTriggered`, ends only with `DisputeResolved`, `DisputeOutOfScope` or `ArbitrationTimedOut`, never before its freeze, and its deadline is after its freeze block.
-- **Traces.** `--traces` also recounts reverted calls with `trace_filter`. This takes about 15 minutes on the public RPC, which allows 100 blocks per call. Without it, *no commit* and *commit reverted* are compared as a sum.
-- **Where it runs:** after every preview deploy, with the result and representative cases in the pull request comment, and after every production refresh.
-- **Representative cases.** It lists a recent example of each case with Safenet explorer and Gnosisscan links, for a manual check on [safenet-explorer.eth.limo](https://safenet-explorer.eth.limo/). The cases are secure, insecure, no commit, commit reverted, missing response, pending, and each dispute ending. For arbitration, it lists one case per state (ruled secure, ruled insecure, awaiting, out of scope, timed out) with its proposal, freeze and outcome times and transactions, deadline block and durations. It also counts repeated proposals of one Safe transaction.
-
-Result up to Gnosis block 48951573 (2026-10-26), in [`verification/sentinels.json`](../../verification/sentinels.json):
-
-| Sentinel | Status | Eligible | Valid reveals | Rate | Secure | Insecure | Commit reverted | No commit | Fees accrued (USDC.e) | Locked (USDC.e) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| BlockSec | active | 265 | 258 | 97.4% | 205 | 53 | 2 | 5 | 65.47 | 800 |
-| Candide | active | 265 | 159 | 60.0% | 107 | 52 | 0 | 106 | 30.40 | 3 200 |
-| OpenCover | active | 265 | 33 | 12.5% | 33 | 0 | 0 | 232 | 4.73 | 800 |
-| IntentGuard | active | 265 | 16 | 6.0% | 11 | 5 | 142 | 107 | 2.60 | 800 |
-| `0x3bf9…40a5` | active | 265 | 0 | 0% | 0 | 0 | 0 | 265 | 0 | 0 |
-| `0x0637…a3ca` | removed before activation | 0 | | | | | | | 0 | 0 |
-
-The table counts covered-chain requests only, so the 266 requests include one Polygon test request that is not counted here.
-- **Missing responses.** There have been none: every commit was revealed.
-- **Membership boundaries.** Every Sentinel became active (blocks 48721451 and 48722485) before the first request (block 48752182). No request so far falls on a membership boundary; `test/sentinels.test.ts` covers the boundary rules.
-- **Coverage** of decided covered requests: 7 with no valid response (the launch-day timeouts), 80 with one, 148 with two, 30 with three.
-- **Slashes.** All slashes recorded so far come from lost disputes: BlockSec 2.00, IntentGuard 0.80 and Candide 0.40 USDC.e. Every claim matches the rule.
-- **Cross-check with safenet-data.** The rates agree with `participation_rate_14d` in `sentinel-info.json`, which counts reveals over all requests of the last 14 days: BlockSec 0.974 and IntentGuard 0.060. Candide (0.596) and OpenCover (0.121) differ slightly because of the 14-day window.
-
 ## Limitations
 
 - **Abstain and offline cannot be told apart.** Neither leaves a trace on chain, so both are *No commit (abstain or offline)*.
 - **Reverted calls depend on traces.** Dune's `gnosis.traces` provides them. Reasons are decoded only for `Error(string)` reverts; custom errors such as `CommitWindowClosed` show without a reason, and are classified by timing.
 - **SAFE subsidies.** The earnings table shows every reward type of the address together. The realized APR uses the published `sentinelAmount`, which exists only in Aegis proofs. The methodology is not published, so unpublished grants are never estimated.
 - **Realized APR** values SAFE at a daily price from Dune's price feeds, and treats USDC.e as 1 USD. Capital in other accounts of the same operator is not counted.
-- **Available bond token** is the Sentinel's USDC.e balance on Gnosis Chain. It is reconstructed from transfers since 2026-10-07 and checked against `balanceOf`. A Sentinel that later bonds from a different account would not be covered.
+- **Available bond token** is the Sentinel's USDC.e balance on Gnosis Chain. It is reconstructed from transfers since 2026-10-07. A Sentinel that later bonds from a different account would not be covered.
 - **Names** are labels from safenet-data. Two scheduled addresses have none and show the address.

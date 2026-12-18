@@ -33,9 +33,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DUNE_API_KEY: ${{ secrets.DUNE_API_KEY }}
-      GNOSIS_RPC_URL: ${{ secrets.GNOSIS_RPC_URL }}
-      ETHEREUM_RPC_URL: ${{ secrets.ETHEREUM_RPC_URL }}
-      IPFS_CACHE_DIR: .cache/ipfs
       CI: "true"
     steps:
       - uses: actions/checkout@v5
@@ -46,44 +43,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Rewards DB CARs by CID (immutable, and verified again on read): only new CIDs are downloaded.
-      - uses: actions/cache@v4
-        with:
-          path: .cache/ipfs
-          key: ipfs-cars-${{ github.run_id }}
-          restore-keys: ipfs-cars-
       - name: Refresh queries
         env:
           QUERY: ${{ inputs.query }}
         run: |
           if [ -n "$QUERY" ]; then npm run refresh -- --query "$QUERY"; else npm run refresh -- --schedule daily; fi
-      # Recomputes the first metric from Gnosis Chain logs and compares it with the fresh Dune result.
-      - name: Check transaction checks against on-chain events
-        if: ${{ always() && (!inputs.query || inputs.query == 'transaction_checks_daily') }}
-        run: npm run verify:transaction-checks -- --out verification/transaction_checks_daily.local.json
-      # Recounts the Network & revenue section and checks fees against USDC.e flows.
-      - name: Check network and revenue against on-chain events
-        if: ${{ always() && !inputs.query }}
-        run: npm run verify:network-revenue -- --out verification/network_revenue.local.json
-      # Recounts the Sentinels section and checks balances, slashes and SAFE rewards.
-      - name: Check Sentinels against on-chain events
-        if: ${{ always() && !inputs.query }}
-        run: npm run verify:sentinels -- --out verification/sentinels.local.json
-      # Replays the Staking contract and checks it against contract state at the same block.
-      - name: Check staking against the Staking contract
-        if: ${{ always() && !inputs.query }}
-        run: npm run verify:staking -- --out verification/staking.local.json
-      # Rebuilds validator membership and signing and checks them against contract state.
-      - name: Check validators against contract state and signing events
-        if: ${{ always() && !inputs.query }}
-        run: npm run verify:validators -- --out verification/validators.local.json
-      # Checks the realized APR against the ENS-pinned rewards, a stake replay and signing events.
-      - name: Check realized APR against published rewards and a stake replay
-        if: ${{ always() && !inputs.query }}
-        run: npm run verify:rewards-apr -- --out verification/rewards_apr.local.json
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: verification
-          path: verification/*.local.json
-          if-no-files-found: ignore

@@ -8,7 +8,7 @@ The Safenet Aegis contracts were not decoded on Dune when the first metric was b
 | [`safenet_guards`](../dune/queries/safenet_guards/query.sql) | guard constructor events and creation traces on Ethereum, Gnosis Chain and Arbitrum One | decoded SafenetGuard tables, once a guard is deployed and decoded |
 | [`safenet_guard_status`](../dune/queries/safenet_guard_status/query.sql) | Safe `ChangedGuard` logs on the three networks | Dune's decoded Safe tables, which split this event by Safe version |
 | [`safenet_sentinel_failed_calls`](../dune/queries/safenet_sentinel_failed_calls/query.sql) | `gnosis.traces`: reverted SentinelOracle `commit` / `reveal` calls (selectors in `ORACLE_FUNCTIONS`), with the revert reason when it is an `Error(string)` | Dune's decoded call tables of the SentinelOracle (`*_call_commit`, `*_call_reveal` with `call_success = false`) |
-| [`safenet_sentinel_wallet_transfers`](../dune/queries/safenet_sentinel_wallet_transfers/query.sql) | `gnosis.logs` USDC.e `Transfer` logs of Sentinel accounts since 2026-10-07 | a decoded ERC-20 transfer table, with the same parity rule; `verify-sentinels` checks the result against `balanceOf` |
+| [`safenet_sentinel_wallet_transfers`](../dune/queries/safenet_sentinel_wallet_transfers/query.sql) | `gnosis.logs` USDC.e `Transfer` logs of Sentinel accounts since 2026-10-07 | a decoded ERC-20 transfer table, with the same parity rule |
 
 **Query size.** Dune inlines every `{{query:...}}` reference, and every CTE, where it is used. A query that reaches `safenet_events` many times therefore hits Dune's limit on query stages ("too many stages"); `fee_allocation` is close to it. Keep `safenet_events` lean, and have new models read it once (one aggregation, window functions or arrays instead of self-joins). `test/safenet.test.ts` caps the references of the Sentinel queries.
 
@@ -24,7 +24,7 @@ The Safenet Aegis contracts were not decoded on Dune when the first metric was b
 - `active_at_block`, `config_change`, for governance events
 - `safe_url`, `tx_url`, `safe_tx_url`
 
-Amounts are USDC.e base units. They are decoded as the low 8 bytes of their word, so values must stay below 2^63. Real values are far below that, and the verification would catch a difference.
+Amounts are USDC.e base units. They are decoded as the low 8 bytes of their word, so values must stay below 2^63. Real values are far below that.
 
 The `event` values:
 
@@ -51,7 +51,7 @@ The `event` values:
   - `Committed`, `Revealed` and `Claimed`: `requestId` and `sentinel` are indexed. `Revealed` data starts with `approved` and then `bondAmount`; `Claimed` data is `bondReturn` then `feeReward`.
   - `SentinelScheduled` / `SentinelRemoved`: `sentinel` is indexed.
 - **Ranges.** Consensus from block 48635843 and SentinelOracle from block 48635850.
-- **Deduplication.** Each log is one row. A request is identified by its `request_id`, the EIP-712 proposal hash, which is unique per proposal and epoch. `scripts/verify-transaction-checks.ts` and `scripts/verify-network-revenue.ts` check from RPC logs that every proposal has exactly one oracle request, that each request has at most one outcome, and that every reveal follows a commit.
+- **Deduplication.** Each log is one row. A request is identified by its `request_id`, the EIP-712 proposal hash, which is unique per proposal and epoch.
 
 ## Decoding status
 
@@ -77,9 +77,9 @@ Status on 2026-10-29 (`check-decoded`):
 | SAFE rewards distributor | `safe_ethereum.CumulativeMerkleDrop_evt_*` |
 | Safenet 7702 Executor | not decoded (no metric reads it) |
 
-The models still read raw logs until the parity check below holds and each switch passes its preview reconciliations.
+A model reads raw logs until the parity check below holds and its switch's preview results match production ([Replacing raw logs with decoded tables](#replacing-raw-logs-with-decoded-tables)).
 
-**Staking (Ethereum) is decoded on Dune** as `safe_ethereum.Staking_evt_*`, so the staking models read the decoded tables instead of raw logs. All reads go through one query, [`staking_events`](../dune/queries/staking_events/query.sql), which is the only query that names those tables (`test/safenet.test.ts`). The validator → staker relation (`ValidatorStakerSet`) comes from the decoded Aegis Consensus table in `staking_validator_stakers`. Coverage of the decoded tables from the deploy block 24585750 is checked by `verify:staking`: each preview compares Dune's results with an RPC replay over the same block range ([metrics/staking.md](metrics/staking.md#validation)).
+**Staking (Ethereum) is decoded on Dune** as `safe_ethereum.Staking_evt_*`, so the staking models read the decoded tables instead of raw logs. All reads go through one query, [`staking_events`](../dune/queries/staking_events/query.sql), which is the only query that names those tables (`test/safenet.test.ts`). The validator → staker relation (`ValidatorStakerSet`) comes from the decoded Aegis Consensus table in `staking_validator_stakers`.
 
 The **Validators** models read Consensus (epochs, attestations, staker settings) and the FROSTCoordinator (key generation and signing) from the decoded tables in `validator_epochs`, `validator_membership`, `validator_ceremonies` and `validator_staker_history`. Its Beta part reads the decoded Beta Consensus table too (see below).
 
@@ -98,9 +98,8 @@ The FROSTCoordinator is shared by Aegis (mainnet) and the Aegis testnet. Decoded
 | Date | Models | Evidence |
 | --- | --- | --- |
 | 2026-10-29 | `safenet_events`, `safenet_sentinel_texts` | `decoded-parity` in [#9](https://github.com/safe-research/safenet-analytics/pull/9): all 21 Consensus and SentinelOracle events match the raw logs log by log, from the deploy blocks to block 48987090 (for example 584 requests, 1,336 commits and reveals, 14 disputes). [#10](https://github.com/safe-research/safenet-analytics/pull/10): request recount, Network & revenue and Sentinels reconciliations without mismatches. |
-| 2026-11-02 | `validator_epochs`, `validator_membership`, `validator_ceremonies`, `validator_staker_history` (Aegis part), `staking_validator_stakers`, `safenet_reward_events` | `decoded-parity` in #9 and #10: the Consensus epoch and staker events, all FROSTCoordinator events (for example 2,997 `SignShared`) and both distributor events match the raw logs from the deploy blocks. The switch's preview reconciliations: see its pull request. |
-
-| pending (this switch) | `validator_beta_participation`, `validator_staker_history` (Beta part) | `decoded-parity` in the switch's pull request: the Beta Consensus `TransactionAttested` and `ValidatorStakerSet`, and the Beta FROSTCoordinator `SignShared` and `SignCompleted`, against the raw logs from the deploy blocks. The preview reconciliations (`verify:rewards-apr`: Beta eligibility against the derived split, stake and APR against Dune) on the decoded tables. |
+| 2026-11-02 | `validator_epochs`, `validator_membership`, `validator_ceremonies`, `validator_staker_history` (Aegis part), `staking_validator_stakers`, `safenet_reward_events` | `decoded-parity` in #9 and #10: the Consensus epoch and staker events, all FROSTCoordinator events (for example 2,997 `SignShared`) and both distributor events match the raw logs from the deploy blocks. The switch's preview: see its pull request. |
+| pending (this switch) | `validator_beta_participation`, `validator_staker_history` (Beta part) | `decoded-parity` in the switch's pull request: the Beta Consensus `TransactionAttested` and `ValidatorStakerSet`, and the Beta FROSTCoordinator `SignShared` and `SignCompleted`, against the raw logs from the deploy blocks. The preview results on the decoded tables, compared with production. |
 
 `safenet_sentinel_failed_calls` reads call traces, which the parity check does not cover yet; the USDC.e transfer and Safe guard models read contracts that are not decoded under the Safenet namespace.
 
@@ -111,7 +110,7 @@ Only replace the decoding when all of the following hold:
 1. **Decoded everywhere it matters.** `check-decoded` lists Consensus and SentinelOracle.
 2. **Full history.** The decoded event tables start at the deploy blocks: their minimum `evt_block_number` is at or before the first raw event of each type in `safenet_events`. Dune sometimes backfills decoded tables gradually.
 3. **The same logs over identical block ranges.** `npm run dune -- decoded-parity` ([`src/decoded-parity.ts`](../src/decoded-parity.ts)) is read-only. It runs one unsaved query per decoded contract and compares every decoded event table with the raw logs of the same contract and topic0, log by log (transaction hash and log index). It covers the range from the deploy block to the latest block at least a day old, and reports the first block on each side, which shows a partial backfill. Every event must show *all logs match*, or *no logs on either side yet* for events that never happened. `test/decoded-parity.test.ts` requires the check to cover every event a model reads from raw logs; USDC.e transfers, Safe guard changes and guard deployments stay raw. The Preview workflow runs the check, at a few credits, whenever a pull request changes it or a model that decodes raw logs, and posts the result in the comment.
-4. **Same output.** In the pull request that switches the query, both preview reconciliations must show no mismatches: the counter, every daily value, every window and network, the result breakdown and the fee allocation must equal the RPC recount.
+4. **Same output.** In the pull request that switches the query, compare the preview results with production: the counter, every daily value, every window and network, the result breakdown and the fee allocation must agree, apart from blocks newer than production's last refresh.
 
 The same rules apply to the other three models. For `safenet_fee_flows`, the decoded transfer table must give the same rows over the same block range. For the guard models, a decoded table must cover every Safe version on each network.
 

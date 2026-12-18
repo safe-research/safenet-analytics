@@ -118,7 +118,7 @@ export type ValidatorRewardSplit = {
 // One validator in one verified period, derived with the split.
 //   avg_stake / avg_self_stake  time-weighted over the period while registered (base units)
 //   reward                      solved from the payouts of its plain delegators (base units)
-//   eligible                    reward > 0 (participation ≥ 75%, checked by verify:rewards-apr)
+//   eligible                    reward > 0 (participation ≥ 75%)
 //   reward = self_reward + delegator_reward + commission, up to rounding
 export type ValidatorPeriod = {
   rewards_until: string;

@@ -12,18 +12,12 @@
     "plan": "node src/cli.ts deploy --dry-run",
     "deploy": "node src/cli.ts deploy",
     "refresh": "node src/cli.ts refresh",
-    "verify:transaction-checks": "node scripts/verify-transaction-checks.ts",
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "sync:participants": "node scripts/sync-participants.ts",
     "sync:known-traffic": "node src/known-traffic.ts",
-    "verify:network-revenue": "node scripts/verify-network-revenue.ts",
     "sync:sentinel-rewards": "node scripts/sync-sentinel-rewards.ts",
-    "verify:sentinels": "node scripts/verify-sentinels.ts",
-    "verify:staking": "node scripts/verify-staking.ts",
-    "sync:validator-rewards": "node scripts/sync-validator-rewards.ts",
-    "verify:validators": "node scripts/verify-validators.ts",
-    "verify:rewards-apr": "node scripts/verify-rewards-apr.ts"
+    "sync:validator-rewards": "node scripts/sync-validator-rewards.ts"
   },
   "dependencies": {
     "yaml": "^2.9.1"

@@ -1,8 +1,8 @@
 name: Preview
 
 # Deploys a pull request to its private preview dashboard on Dune (docs/preview.md), runs the
-# changed preview queries within the cost caps of dune/preview.yaml, reconciles the request metric
-# against on-chain events, renders images of the results and posts them on the pull request.
+# changed preview queries within the cost caps of dune/preview.yaml, renders images of the results
+# and posts them on the pull request.
 # Production is only read: the job also prints the production dry-run plan of the pull request.
 
 on:
@@ -39,10 +39,6 @@ jobs:
     environment: dune-preview
     env:
       DUNE_API_KEY: ${{ secrets.DUNE_API_KEY }}
-      GNOSIS_RPC_URL: ${{ secrets.GNOSIS_RPC_URL }}
-      # Optional; the staking verification needs archive state and long eth_getLogs ranges and
-      # falls back to a public endpoint that serves both (scripts/lib/staking.ts).
-      ETHEREUM_RPC_URL: ${{ secrets.ETHEREUM_RPC_URL }}
       GH_TOKEN: ${{ github.token }}
       PR: ${{ inputs.pr || github.event.pull_request.number }}
       CI: "true"
@@ -80,13 +76,6 @@ jobs:
           npm run typecheck
           npm test
           npm run validate
-      # Rewards DB CARs by CID (immutable, and verified again on read): only new CIDs are downloaded.
-      - uses: actions/cache@v4
-        if: steps.pr.outputs.skip != 'true'
-        with:
-          path: .cache/ipfs
-          key: ipfs-cars-${{ github.run_id }}
-          restore-keys: ipfs-cars-
       - name: Require API key
         if: steps.pr.outputs.skip != 'true' && env.DUNE_API_KEY == ''
         run: |
@@ -171,56 +160,6 @@ jobs:
           npm run dune -- run-preview --sha "${{ steps.pr.outputs.sha }}" --baseline "$RUNNER_TEMP/main/dune"
           ${{ inputs.force_run && '--force' || '' }}
 
-      # Shows mismatches in the comment; fails the job after the comment is posted. A section is
-      # reconciled if the preview executed any of its queries (sections whose SQL equals production's
-      # are not executed: run-preview --baseline; Refresh verifies them in production). The scripts
-      # compare the results that exist and skip the others.
-      - name: Reconcile against on-chain events
-        if: always() && steps.run.outcome == 'success' && contains(steps.run.outputs.previewed, ' transaction_checks_daily ')
-        run: >-
-          npm run verify:transaction-checks --
-          --state "dune/.preview/${{ steps.state.outputs.track }}.json"
-          --out "$RUNNER_TEMP/verification.json"
-
-      - name: Reconcile network and revenue against on-chain events and token flows
-        if: always() && steps.run.outcome == 'success' && contains(steps.run.outputs.previewed, ' network_summary ')
-        run: >-
-          npm run verify:network-revenue --
-          --state "dune/.preview/${{ steps.state.outputs.track }}.json"
-          --out "$RUNNER_TEMP/verification-network-revenue.json"
-
-      - name: Reconcile Sentinels and arbitration against on-chain events, balances and SAFE rewards
-        if: >-
-          always() && steps.run.outcome == 'success' && (contains(steps.run.outputs.previewed, ' sentinel_')
-          || contains(steps.run.outputs.previewed, ' arbitration_'))
-        run: >-
-          npm run verify:sentinels --
-          --state "dune/.preview/${{ steps.state.outputs.track }}.json"
-          --out "$RUNNER_TEMP/verification-sentinels.json"
-
-      - name: Reconcile staking against contract state, receipts and the registered stakers
-        if: always() && steps.run.outcome == 'success' && contains(steps.run.outputs.previewed, ' staking_')
-        run: >-
-          npm run verify:staking --
-          --state "dune/.preview/${{ steps.state.outputs.track }}.json"
-          --out "$RUNNER_TEMP/verification-staking.json"
-
-      - name: Reconcile validators against contract state, signing events and published rewards
-        if: always() && steps.run.outcome == 'success' && contains(steps.run.outputs.previewed, ' validator_')
-        run: >-
-          npm run verify:validators --
-          --state "dune/.preview/${{ steps.state.outputs.track }}.json"
-          --out "$RUNNER_TEMP/verification-validators.json"
-
-      - name: Reconcile realized APR against the ENS-pinned rewards, a stake replay and signing events
-        if: >-
-          always() && steps.run.outcome == 'success' && (contains(steps.run.outputs.previewed, ' staking_rewards_apr')
-          || contains(steps.run.outputs.previewed, ' validator_rewards_'))
-        run: >-
-          npm run verify:rewards-apr --
-          --state "dune/.preview/${{ steps.state.outputs.track }}.json"
-          --out "$RUNNER_TEMP/verification-rewards-apr.json"
-
       - name: Render result images
         if: always() && steps.run.outcome == 'success'
         run: >-
@@ -269,12 +208,6 @@ jobs:
           path: |
             ${{ runner.temp }}/render/
             ${{ runner.temp }}/preview.json
-            ${{ runner.temp }}/verification.json
-            ${{ runner.temp }}/verification-network-revenue.json
-            ${{ runner.temp }}/verification-sentinels.json
-            ${{ runner.temp }}/verification-staking.json
-            ${{ runner.temp }}/verification-validators.json
-            ${{ runner.temp }}/verification-rewards-apr.json
             ${{ runner.temp }}/production-plan.txt
             ${{ runner.temp }}/diagnose-production.md
             ${{ runner.temp }}/diagnose-preview.md
@@ -328,102 +261,6 @@ jobs:
                 validator_stake_split validator_rewards_periods validator_rewards_by_staker validator_withdrawal_exposure; do
                 if [ -f "$T/render/$f.png" ]; then echo "<img src=\"$IMG/$f.png?raw=true\" alt=\"$f\" width=\"$([ $f = counter ] && echo 320 || echo 900)\">"; echo; fi
               done
-              echo "<details><summary>Network and revenue: reconciliation with on-chain events and USDC.e flows</summary>"
-              echo
-              echo '```json'
-              if [ -f "$T/verification-network-revenue.json" ]; then jq '{finalized_block, requests, statuses, fee_checks, issues, dune}' "$T/verification-network-revenue.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
-              echo '```'
-              echo "</details>"
-              echo
-              if [ -f "$T/verification-network-revenue.json" ]; then
-                echo "<details><summary>Representative requests (compare with the Safenet explorer)</summary>"
-                echo
-                echo "| Path | Status | Safe transaction | Request tx | Outcome tx | Attestation tx | Votes |"
-                echo "| --- | --- | --- | --- | --- | --- | --- |"
-                jq -r '.representative[] | "| \(.path) | \(.status.status)\(if .status.ruling then " (" + .status.ruling + ")" else "" end) | [explorer](\(.safe_tx)) | [tx](\(.proposal_tx)) | \(if .outcome_tx then "[tx](" + .outcome_tx + ")" else "" end) | \(if .attestation_tx then "[tx](" + .attestation_tx + ")" else "" end) | \(.votes | join(", ")) |"' "$T/verification-network-revenue.json"
-                echo "</details>"
-                echo
-              fi
-              echo "<details><summary>Sentinels: reconciliation with on-chain events, balances and SAFE rewards</summary>"
-              echo
-              echo '```json'
-              if [ -f "$T/verification-sentinels.json" ]; then jq '{finalized_block, requests, open_response_windows, coverage, safe_rewards, arbitration: (.arbitration | del(.cases)), issues, warnings, dune}' "$T/verification-sentinels.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
-              echo '```'
-              echo "</details>"
-              echo
-              if [ -f "$T/verification-sentinels.json" ]; then
-                echo "<details><summary>Representative Sentinel cases (compare with the Safenet explorer)</summary>"
-                echo
-                echo "| Case | Sentinel | State | Request | Safe transaction | Request tx | Outcome tx | Votes |"
-                echo "| --- | --- | --- | --- | --- | --- | --- | --- |"
-                jq -r '.representative[] | "| \(.case) | \(.sentinel) | \(.state) | \(.request_status.status)\(if .request_status.ruling then " (" + .request_status.ruling + ")" else "" end) | [explorer](\(.safe_tx)) | [tx](\(.proposal_tx)) | \(if .outcome_tx then "[tx](" + .outcome_tx + ")" else "" end) | \(.votes | join(", ")) |"' "$T/verification-sentinels.json"
-                echo "</details>"
-                echo
-              fi
-              if [ -f "$T/verification-sentinels.json" ]; then
-                echo "<details><summary>Representative arbitration cases: proposal, freeze (DisputeTriggered), outcome and durations</summary>"
-                echo
-                echo "| State | Safe transaction | Proposed (UTC) | Frozen (UTC) | Deadline block | Outcome | Outcome (UTC) | Hours to ruling | Open for (h) |"
-                echo "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
-                jq -r '.arbitration.cases[] | if .case then "| \(.state) | \(.case) | | | | | | | |" else "| \(.state) | [explorer](\(.safe_tx)) | [\(.proposed_at)](\(.proposal_tx)) | [\(.disputed_at)](\(.dispute_tx)) | \(.arbitration_deadline_block) | \(.outcome // "awaiting") | \(if .outcome_tx then "[" + .outcome_at + "](" + .outcome_tx + ")" else "" end) | \(.hours_to_ruling // "") | \(.open_hours // "") |" end' "$T/verification-sentinels.json"
-                echo "</details>"
-                echo
-              fi
-              echo "<details><summary>Staking: reconciliation with contract state, receipts and registered stakers</summary>"
-              echo
-              echo '```json'
-              if [ -f "$T/verification-staking.json" ]; then jq '{block, block_time, events, totals_safe, contract_checks: [.contract_checks[] | {check, ok}], registered_stakers, issues, dune}' "$T/verification-staking.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
-              echo '```'
-              echo "</details>"
-              echo
-              if [ -f "$T/verification-staking.json" ]; then
-                echo "<details><summary>Representative staking transactions (receipts checked; compare on Etherscan)</summary>"
-                echo
-                echo '```json'
-                jq '.representative' "$T/verification-staking.json"
-                echo '```'
-                echo "</details>"
-                echo
-              fi
-              echo "<details><summary>Validators: membership vs contract state, signing recount, stake and rewards</summary>"
-              echo
-              echo '```json'
-              if [ -f "$T/verification-validators.json" ]; then jq '{block, active_epoch, attestation_set, epochs, ceremonies, participation_aegis, membership_checks: [.membership_checks[] | {check, ok}], reward_checks, issues, warnings, dune}' "$T/verification-validators.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
-              echo '```'
-              echo "</details>"
-              echo
-              if [ -f "$T/verification-validators.json" ]; then
-                echo "<details><summary>Representative validator cases (membership change, missed signatures, excluded ceremonies)</summary>"
-                echo
-                echo '```json'
-                jq '.representative' "$T/verification-validators.json"
-                echo '```'
-                echo "</details>"
-                echo
-              fi
-              echo "<details><summary>Realized APR: published rewards (ENS/IPFS), stake replay, participation, payouts re-derived</summary>"
-              echo
-              echo '```json'
-              if [ -f "$T/verification-rewards-apr.json" ]; then jq '{ethereum_block, gnosis_block, ens, periods, by_validator, checks: [.checks[] | {check, ok} + (if .warning then {warning} else {} end)], issues, warnings, dune}' "$T/verification-rewards-apr.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
-              echo '```'
-              echo "</details>"
-              echo
-              if [ -f "$T/verification-rewards-apr.json" ]; then
-                echo "<details><summary>Representative APR cases (intra-period stake changes, ineligible validator, KYC withholding, commission beneficiary, zero stake)</summary>"
-                echo
-                echo '```json'
-                jq '.representative' "$T/verification-rewards-apr.json"
-                echo '```'
-                echo "</details>"
-                echo
-              fi
-              echo "<details><summary>Reconciliation with on-chain events</summary>"
-              echo
-              echo '```json'
-              if [ -f "$T/verification.json" ]; then jq '{to_block, totals, issues, dune_comparison}' "$T/verification.json"; else echo '"not run: no preview results (same SQL as production, verified by Refresh) or an earlier step failed"'; fi
-              echo '```'
-              echo "</details>"
-              echo
               echo "<details><summary>Preview resources</summary>"
               echo
               echo '```json'

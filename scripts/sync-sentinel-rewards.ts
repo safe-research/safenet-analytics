@@ -31,7 +31,7 @@ import {
   type SentinelRewardData,
 } from "../src/sentinel-rewards.ts";
 import { BETA_REWARDS_REF } from "../src/validator-rewards.ts";
-import { rpcClient, topicAddress } from "./lib/recount.ts";
+import { rpcClient, topicAddress } from "./lib/rpc.ts";
 import { DEFAULT_ETH_RPC } from "./lib/staking.ts";
 
 const { values } = parseArgs({

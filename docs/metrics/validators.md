@@ -227,32 +227,6 @@ Generated. `kind_row` is `root` or `entry`:
   - `decoded-parity` showed every decoded event table equal to the raw logs, log by log, from the deploy blocks ([decoding.md](../decoding.md#switches)). Output columns are the same as when the models decoded raw logs.
 - **Beta:** `safe_gnosis.SafenetBetaConsensus_evt_ValidatorStakerSet` from block 45210396 (2026-03-18), in `validator_staker_history`, restricted to the Beta Consensus.
 
-## Validation
-
-`npm run verify:validators` (`scripts/verify-validators.ts`, `scripts/lib/validators.ts`) runs in every preview and in the daily *Refresh*.
-
-1. **Membership against contract state** at a pinned Gnosis block B:
-   - `Consensus.getActiveEpoch()` = rebuilt active epoch and group;
-   - `getEpochGroupId(e)` = rebuilt group for every epoch;
-   - `FROSTCoordinator.participantKey(gid, v)` succeeds exactly for the rebuilt members of every group, for every known validator (it reverts for non-members);
-   - `groupSignCount(gid)` = `Sign` events per group.
-
-   Reads are batched through Multicall3.
-2. **Participation**: every validator-day of `validator_participation_daily` and the Aegis-wide window of `validator_participation_windows` are recounted from logs, each at its own query's `through_block` (the block of the last completed ceremony in the result). Refresh executes the queries one after another, so a ceremony can complete between them.
-3. **Stake**:
-   - overview stake columns = `staking_by_validator` of the same refresh;
-   - stake-status rows add up to the total, and the total = the Staking headline;
-   - outstanding withdrawals per validator = the Staking replay (`scripts/lib/staking.ts`) at the Staking `through_block`.
-4. **Rewards**:
-   - the latest root's proof files (882 for 2026-11-10) add up exactly to `tokenTotal` (cumulative + KYC-withheld);
-   - `tokenTotal` never decreases;
-   - each period's final root appears in the distributor's on-chain root updates;
-   - no staker has claimed more than its published amount. While a newer root, pinned by ENS and set on chain in the last 7 days, waits for the `rewards-sync/*` pull request, claims are checked against that root's published proofs instead, with a warning (`scripts/lib/rewards-sync.ts`);
-   - Dune rows match the published amounts and the on-chain claims, replayed through the Ethereum block the result covers (`through_block` of `validator_rewards_by_staker`), so claims after the refresh do not count as mismatches.
-5. **Representative cases** with gnosisscan links: RockawayX leaving after epoch 33924, ceremonies a member did not sign, an epoch-rollover ceremony, and the excluded self-initiated ceremony.
-
-Result on 2026-11-05 (`verification/validators.json`, without Dune): every membership and reward check passed at block 49121646, including 14 periods with their final roots set on chain. The Dune comparison runs in the pull request's preview comment. The realized APR and the commission split are verified by `npm run verify:rewards-apr` ([staking.md](staking.md#realized-apr-verificationrewards_aprjson)).
-
 ## Limitations
 
 - **Commission splits are recorded per period by hand.** They are recorded with the reward scripts and checked exactly against the published payouts. Beta has none.

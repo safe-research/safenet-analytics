@@ -8,12 +8,11 @@ Every pull request from a branch of this repository is deployed to **private pre
    1. Runs the checks (typecheck, tests, offline validation).
    2. Prints the **production plan**: a dry run of what merging would change in production. It makes no writes.
    3. Deploys the pull request to its preview track. Dashboards are created private, queries public (see [What keeps production safe](#what-keeps-production-safe)); existing ones are updated in place.
-   4. Executes the preview queries whose SQL changed, within the cost caps. Queries whose SQL, with every referenced query inlined, equals production's on `main` are not executed (`run-preview --baseline`), so a new track runs only the section under review. Their preview panels stay empty, production shows them, and their reconciliation step is skipped. *Run workflow* with *force run* executes everything.
-   5. Recounts the request metric from Gnosis Chain logs over exactly the block range of the preview result, and compares every day and column, the counter and the sum of the daily bars. The Network & revenue and Sentinels sections are recounted the same way (`verify:network-revenue`, `verify:sentinels`), with representative cases to check on the Safenet explorer. The Validators section is checked against Consensus and FROSTCoordinator state and the published rewards (`verify:validators`). The Staking section is replayed from Ethereum logs and checked against the contract's state at the same block and against transaction receipts (`verify:staking`).
-   6. Renders images of the panels from the preview results, including the Sentinel and Staking panels.
-   7. Posts or updates one comment on the pull request with the private URL, the deployed commit, the images, the reconciliation, the preview resource IDs and the production plan.
+   4. Executes the preview queries whose SQL changed, within the cost caps. Queries whose SQL, with every referenced query inlined, equals production's on `main` are not executed (`run-preview --baseline`), so a new track runs only the section under review. Their preview panels stay empty, and production shows them. *Run workflow* with *force run* executes everything.
+   5. Renders images of the panels from the preview results, including the Sentinel and Staking panels.
+   6. Posts or updates one comment on the pull request with the private URL, the deployed commit, the images, the preview resource IDs and the production plan.
 2. **Review.** Open the preview URL while signed in to Dune with access to the `safe` team. Each push to the pull request redeploys the same preview resources. The banner at the top names the pull request and commit.
-3. **Merge.** *Deploy* updates production in place (same IDs and URL), and *Refresh* executes the production queries and checks the metric against on-chain events. See [deployment.md](deployment.md).
+3. **Merge.** *Deploy* updates production in place (same IDs and URL), and *Refresh* executes the production queries. See [deployment.md](deployment.md).
 4. **Cleanup** is automatic. When the pull request is closed, merged or not, *Preview auto-cleanup* removes its track, unless another open pull request still uses it. See [Cleanup](#cleanup). Verify production in Dune; the preview is not needed for that, and any pull request can recreate one.
 
 ## Tracks

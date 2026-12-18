@@ -1,75 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Log } from "../scripts/lib/recount.ts";
-import { PENDING_SYNC_GRACE_DAYS, pendingRewardsSync, pendingSyncWarning, rewardsSyncBody } from "../scripts/lib/rewards-sync.ts";
-import { EVENTS, REWARDS_DISTRIBUTOR } from "../src/safenet.ts";
+import { rewardsSyncBody } from "../scripts/lib/rewards-sync.ts";
 import type { ValidatorRewardRoot } from "../src/validator-rewards.ts";
 
 const OLD = `0x${"aa".repeat(32)}`;
 const NEW = `0x${"bb".repeat(32)}`;
-const DAY = 86400;
-const NOW = 1_800_000_000;
-const HEAD = REWARDS_DISTRIBUTOR.deployBlock + 1_000_000;
-
-// MerkelRootUpdated(oldRoot, newRoot), both in data.
-const rootLog = (oldRoot: string, newRoot: string, time: number): Log => ({
-  address: REWARDS_DISTRIBUTOR.address,
-  topics: [EVENTS.MerkelRootUpdated.topic0],
-  data: `0x${oldRoot.slice(2)}${newRoot.slice(2)}`,
-  blockNumber: `0x${(HEAD - 100).toString(16)}`,
-  transactionHash: `0x${"cd".repeat(32)}`,
-  logIndex: "0x0",
-  blockTimestamp: `0x${time.toString(16)}`,
-});
-const fakeEth = (logs: Log[]) => {
-  const ranges: [number, number][] = [];
-  return {
-    ranges,
-    getLogs: async (_address: string, _topics: (string | string[] | null)[], from: number, to: number) => {
-      ranges.push([from, to]);
-      return logs;
-    },
-    blockTime: async (l: Pick<Log, "blockNumber" | "blockTimestamp">) => Number(l.blockTimestamp),
-  };
-};
-
-test("a root set on chain a day ago and not committed is a pending sync", async () => {
-  const eth = fakeEth([rootLog(OLD, NEW, NOW - DAY)]);
-  const p = await pendingRewardsSync(eth, { onChainRoot: NEW.toUpperCase().replace("0X", "0x"), ensRoot: NEW, committedRoots: [OLD], head: HEAD, now: NOW });
-  assert.deepEqual(p, {
-    root: NEW,
-    set_at: new Date((NOW - DAY) * 1000).toISOString(),
-    tx: `https://etherscan.io/tx/0x${"cd".repeat(32)}`,
-    age_days: 1,
-  });
-  // Only the grace window (plus a day) is searched.
-  assert.deepEqual(eth.ranges, [[HEAD - (PENDING_SYNC_GRACE_DAYS + 1) * 7200, HEAD]]);
-  assert.match(pendingSyncWarning(p!), /is not synced yet: merge the rewards-sync pull request \(pending 1 days; an issue after 7\)/);
-});
-
-test("past the grace period it is an issue again", async () => {
-  const eth = fakeEth([rootLog(OLD, NEW, NOW - (PENDING_SYNC_GRACE_DAYS + 0.5) * DAY)]);
-  assert.equal(await pendingRewardsSync(eth, { onChainRoot: NEW, ensRoot: NEW, committedRoots: [OLD], head: HEAD, now: NOW }), null);
-});
-
-test("an older committed root set again is not a pending sync", async () => {
-  const eth = fakeEth([rootLog(NEW, OLD, NOW - DAY)]);
-  assert.equal(await pendingRewardsSync(eth, { onChainRoot: OLD, ensRoot: OLD, committedRoots: [OLD, NEW], head: HEAD, now: NOW }), null);
-  assert.deepEqual(eth.ranges, []);
-});
-
-test("a root ENS does not pin is not a pending sync", async () => {
-  const eth = fakeEth([rootLog(OLD, NEW, NOW - DAY)]);
-  assert.equal(await pendingRewardsSync(eth, { onChainRoot: NEW, ensRoot: OLD, committedRoots: [OLD], head: HEAD, now: NOW }), null);
-  assert.equal(await pendingRewardsSync(eth, { onChainRoot: NEW, ensRoot: undefined, committedRoots: [OLD], head: HEAD, now: NOW }), null);
-  assert.deepEqual(eth.ranges, []);
-});
-
-test("a root without its MerkelRootUpdated event is not a pending sync", async () => {
-  const eth = fakeEth([rootLog(OLD, `0x${"ee".repeat(32)}`, NOW - DAY)]);
-  assert.equal(await pendingRewardsSync(eth, { onChainRoot: NEW, ensRoot: NEW, committedRoots: [OLD], head: HEAD, now: NOW }), null);
-});
-
 const root = (until: string, merkle_root: string, token_total: string): ValidatorRewardRoot => ({
   commit: `0x${"07".repeat(32)}`,
   published_at: "2026-12-02T14:51:59.000Z",

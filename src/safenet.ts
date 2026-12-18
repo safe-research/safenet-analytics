@@ -170,8 +170,8 @@ export const SAFE_TOKEN = { symbol: "SAFE", address: "0x5afe3855358e112b5647b952
 
 // Safenet Staking on Ethereum (safe-research/safenet contracts/src/Staking.sol at 4ed5101; not a
 // proxy). One contract since 2026-03-04, used by Beta and Aegis alike. Dune decodes it as
-// safe_ethereum.Staking_evt_<Event> (docs/decoding.md); the topic0 values are for the RPC
-// verification (scripts/verify-staking.ts). Definitions: docs/metrics/staking.md.
+// safe_ethereum.Staking_evt_<Event> (docs/decoding.md); the topic0 values are for the commission-split
+// derivation (scripts/lib/staking.ts). Definitions: docs/metrics/staking.md.
 export const STAKING = {
   chain: "ethereum",
   address: "0x115e78f160e1e3ef163b05c84562fa16fa338509",
