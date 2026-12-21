@@ -1,5 +1,6 @@
 // Fetches participant labels from safe-fndn/safenet-data at a commit (default: the latest commit
-// on main), writes dune/data/participants.json and regenerates the safenet_participant_labels SQL.
+// on main), writes dune/data/participants.json and regenerates the safenet_participant_labels SQL,
+// adding the labels in dune/data/participant-labels-local.json for addresses the source does not list.
 //
 //   node scripts/sync-participants.ts [--ref <commit>]
 
@@ -7,6 +8,7 @@ import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import {
   LABELS_SQL_PATH,
+  loadLocalLabels,
   normalize,
   PARTICIPANT_FILES,
   PARTICIPANT_SOURCE,
@@ -14,6 +16,7 @@ import {
   participantLabelsSql,
   type ParticipantData,
   type Role,
+  withLocalLabels,
 } from "../src/participants.ts";
 
 const { values } = parseArgs({ options: { ref: { type: "string" } } });
@@ -32,5 +35,10 @@ for (const [role, file] of Object.entries(PARTICIPANT_FILES) as [Role, string][]
 
 const data: ParticipantData = { source: PARTICIPANT_SOURCE, ref, participants };
 await writeFile(PARTICIPANTS_PATH, `${JSON.stringify(data, null, 2)}\n`);
-await writeFile(LABELS_SQL_PATH, participantLabelsSql(data));
+const merged = withLocalLabels(data, await loadLocalLabels());
+await writeFile(LABELS_SQL_PATH, participantLabelsSql(merged.data));
 console.log(`${participants.length} participants from ${PARTICIPANT_SOURCE}@${ref.slice(0, 7)}`);
+const local = merged.data.participants.length - participants.length;
+if (local) console.log(`${local} local label(s) for addresses the source does not list`);
+for (const l of merged.shadowed)
+  console.log(`local label "${l.label}" (${l.role} ${l.address}) is unused: the source now lists this address; remove it`);

@@ -1,6 +1,6 @@
 ### Sentinel definitions
 
-- **Membership**: from the Sentinel Oracle's own events. A scheduled Sentinel may commit from its activation block (scheduling plus a delay of about 3 days). Removal takes effect immediately. Names come from [safenet-data](https://github.com/safe-fndn/safenet-data/blob/main/assets/sentinel-info.json) and are labels only. Unknown Sentinels show their address.
+- **Membership**: from the Sentinel Oracle's own events. A scheduled Sentinel may commit from its activation block (scheduling plus a delay of about 3 days). Removal takes effect immediately. Names come from [safenet-data](https://github.com/safe-fndn/safenet-data/blob/main/assets/sentinel-info.json), plus our own label for an address IntentGuard replaced before launch, and are labels only. Unknown Sentinels show their address.
 - **Eligible request**: the Sentinel was a member during the request's commit window. Joining or leaving changes only the requests made while it was a member.
 - **Valid response**: a revealed vote. **Missing response**: committed, never revealed. **No commit**: abstained or offline. **Pending**: the commit or reveal window is still open.
 - **Reverted calls**: late, early or invalid commits and reveals. They revert without an event and are read from transaction traces.

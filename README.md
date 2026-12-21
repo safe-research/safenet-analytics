@@ -21,6 +21,7 @@ dune/
   dashboards/<key>.yaml       one dashboard each: name, slug, text, links and layout
   preview.yaml                preview track and cost caps
   data/participants.json      participant labels (npm run sync:participants)
+  data/participant-labels-local.json  labels for addresses safenet-data does not list
   text/*.md                   dashboard text
   queries/<key>/query.sql     query SQL
   queries/<key>/query.yaml    query metadata, refresh schedule, charts

@@ -71,9 +71,10 @@ Membership comes only from the Sentinel Oracle's events (`SentinelMap.sol`):
 
 A request is **eligible** for a Sentinel if the Sentinel was a member during the request's commit window: `active_from_block ≤ commitDeadline`, and not removed at or before the proposal block. Joining or leaving therefore changes only the requests made while the Sentinel was a member, never earlier ones. A Sentinel that committed is always included, so rates cannot exceed 100%.
 
-Names come from [`safe-fndn/safenet-data` `assets/sentinel-info.json`](https://github.com/safe-fndn/safenet-data/blob/main/assets/sentinel-info.json):
+Names come from [`safe-fndn/safenet-data` `assets/sentinel-info.json`](https://github.com/safe-fndn/safenet-data/blob/main/assets/sentinel-info.json), plus our own local labels:
 - **Matching.** Addresses are matched in lowercase, and the source address is kept as published (`source_address`).
-- **Fallback.** Unknown Sentinels show their address. Two scheduled addresses currently have no name: `0x3bf9…40a5`, active and never committing, and `0x0637…a3ca`, removed before activation.
+- **Local labels.** [`dune/data/participant-labels-local.json`](../../dune/data/participant-labels-local.json) names addresses the source does not list. It only fills gaps: if the source lists an address, its label wins, and the sync reports the local entry as unused. It has one entry: `0x0637…a3ca` is **IntentGuard (pre-launch)**. That address was scheduled with the genesis Sentinels and removed before activation, in the same transaction ([`0x73a2…2705`](https://gnosisscan.io/tx/0x73a2b9501091b53420b957bb6f4bd005c52efddffe083339350c06e1c80d2705)) that scheduled IntentGuard's current address.
+- **Fallback.** Unknown Sentinels show their address. Every scheduled Sentinel currently has a name. Hacken (`0x3bf9…40a5`) is a member but has never committed.
 - **Not proof of membership.** Being listed, or `is_active` in that file, is not membership.
 
 ### Response states
