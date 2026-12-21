@@ -1,0 +1,10 @@
+{
+  "participants": [
+    {
+      "role": "sentinel",
+      "address": "0x0637ccf4b63df46265cf4afcd7b0c9d06b98c3ca",
+      "label": "IntentGuard (pre-launch)",
+      "note": "Scheduled with the genesis Sentinels (tx 0x60d59da64f11113207394400defa38c22ce8dc9a2dab86275ff58b134702a867) and removed before activation in tx 0x73a2b9501091b53420b957bb6f4bd005c52efddffe083339350c06e1c80d2705, which scheduled IntentGuard's current address. Not listed in safe-fndn/safenet-data."
+    }
+  ]
+}
