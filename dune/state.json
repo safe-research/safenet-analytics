@@ -19,9 +19,9 @@
       "url": "https://dune.com/safe/safenet"
     },
     "sentinels": {
-      "desired": "051ab8b7be5f7a05",
+      "desired": "1432ac0f2f732c91",
       "id": 222640,
-      "remote": "eec6f4731baa78fe",
+      "remote": "46e9e6d5fed3288d",
       "url": "https://dune.com/safe/safenet-sentinels"
     },
     "staking": {
@@ -157,9 +157,9 @@
       "remote": "b6027a748d4df99d"
     },
     "safenet_participant_labels": {
-      "desired": "706baf4e0cd4aec5",
+      "desired": "32396badf1ec6210",
       "id": 8997313,
-      "remote": "706baf4e0cd4aec5"
+      "remote": "32396badf1ec6210"
     },
     "safenet_requests": {
       "desired": "add733e31af5f518",
